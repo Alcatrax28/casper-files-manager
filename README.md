@@ -15,6 +15,7 @@ Chaque module est une page de la fenêtre, accessible à la souris ou par sa tou
 | F5 | Trier | Classement des photos/vidéos par année, destinations séparées |
 | F6 | Visages et animaux | Reconnaissance des visages, chats et chiens, 100 % locale : regroupement, noms, images de référence |
 | F7 | Albums | Copie ou déplacement des photos où figurent les personnes, animaux ou espèces choisis, visages floutés en option |
+| F8 | Envoyer au téléphone | Copie de photos et vidéos d'un ou plusieurs dossiers du PC vers le téléphone |
 
 Partout : choix des dossiers par les fenêtres natives du bureau (en français), listes à cases à cocher, opérations longues en tâche de fond avec barre de progression (calculée sur les octets traités : une vidéo de 2 Go pèse son poids), chat animé et bouton **Annuler** (le fichier en cours est abandonné proprement, rien de partiel n'est laissé).
 
@@ -87,6 +88,12 @@ Tout se passe sur votre ordinateur : aucune photo ni aucun visage n'est envoyé 
 - Onglets **Personnes** et **Animaux** (animaux nommés et espèces)
 - **Copier** (les originaux ne bougent pas) ou **Déplacer** (visages et noms suivent la photo) ; relancer ne crée pas de doublons
 - Option **Flouter les visages de :** (décochée par défaut) — personnes, catégories ou visages inconnus choisis, rendus illisibles et position GPS retirée. En copie, l'album reçoit les versions floutées ; en déplacement, il contient `original/` et `flou/`. Seuls les visages détectés par F6 sont floutés
+
+### F8 — Envoyer au téléphone
+
+- L'inverse de F1 : photos et vidéos du PC copiées sur le téléphone via KDE Connect (module « Accès aux fichiers »)
+- **Ajouter un dossier…** autant de fois que voulu ; les fichiers de tous les dossiers sont listés, **Tout sélectionner** coche ou décoche tout
+- Dossier d'arrivée sur le téléphone au choix (`Pictures/Casper` par défaut) ; un fichier de même nom et même taille déjà présent est ignoré, relancer ne crée pas de doublons
 
 ## Installation
 

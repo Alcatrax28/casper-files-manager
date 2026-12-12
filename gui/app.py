@@ -19,6 +19,7 @@ from .changelog_page import ChangelogPage
 from .convert_page import ConvertPage
 from .duplicates_page import DuplicatesPage
 from .faces_page import FacesPage
+from .push_page import PushPage
 from .rename_page import RenamePage
 from .sort_page import SortPage
 from .update_banner import UpdateBanner
@@ -42,6 +43,7 @@ class MainWindow(QMainWindow):
             ("F5", "Trier", SortPage()),
             ("F6", "Visages et animaux", FacesPage()),
             ("F7", "Albums", AlbumPage()),
+            ("F8", "Envoyer au téléphone", PushPage()),
         ]
 
         prefs_menu = self.menuBar().addMenu("&Préférences")
@@ -56,7 +58,7 @@ class MainWindow(QMainWindow):
         for i, (key, label, page) in enumerate(pages):
             self.nav.addItem(QListWidgetItem(f"{key}   {label}"))
             self.stack.addWidget(page)
-            # Raccourcis F1…F7
+            # Raccourcis F1…F8
             QShortcut(QKeySequence(key), self, activated=lambda i=i: self.nav.setCurrentRow(i))
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
         self.nav.setCurrentRow(0)

@@ -1,6 +1,15 @@
 """Historique des versions : (version, "date  —  titre", lignes)."""
 
 ENTRIES = [
+    ("v2.6.0", "2026-12-12  —  Envoyer au téléphone", [
+        "[F8]  Envoyer au téléphone (nouveau)",
+        "      L'inverse de F1 : photos et vidéos du PC copiées sur le",
+        "      téléphone via KDE Connect.",
+        "      Plusieurs dossiers à la fois, case « Tout sélectionner ».",
+        "      Dossier d'arrivée au choix (Pictures/Casper par défaut).",
+        "      Fichier déjà présent (même nom, même taille) ignoré ;",
+        "      coupure Wi-Fi : reprise, aucun fichier tronqué.",
+    ]),
     ("v2.5.1", "2026-12-12  —  Albums : déplacer et flouter", [
         "[F7]  Albums",
         "      Onglets « Personnes » et « Animaux » pour choisir les étiquettes.",

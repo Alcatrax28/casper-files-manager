@@ -25,9 +25,11 @@ def ask(parent, latest, notes, mode):
     dlg.setWindowTitle("Mise à jour disponible")
     dlg.resize(700, 520)
     if mode == 'binary':
-        how = "Le binaire sera téléchargé depuis GitHub et vérifié (SHA-256), puis le programme redémarrera."
+        how = ("Le binaire sera téléchargé depuis GitHub, vérifié (SHA-256 et signature du "
+               "mainteneur), puis le programme redémarrera.")
     elif mode == 'git':
-        how = "Les sources seront mises à jour (« git pull »), puis le programme redémarrera."
+        how = ("Les sources seront mises à jour jusqu'au tag de la release, s'il est signé par "
+               "le mainteneur, puis le programme redémarrera.")
     else:
         how = ("Installation automatique impossible ici (dossier du programme non inscriptible, "
                "ou lancement hors binaire / dépôt git) : téléchargez-la depuis GitHub.")
@@ -50,7 +52,7 @@ def ask(parent, latest, notes, mode):
     return dlg.exec() == QDialog.Accepted
 
 
-def _install(mode, progress, cancelled):
+def _install(mode, tag, progress, cancelled):
     """Retourne (True, tag installé) ou (False, message) — jamais d'exception."""
     try:
         if mode == 'binary':
@@ -60,8 +62,8 @@ def _install(mode, progress, cancelled):
                 progress("Téléchargement…", got - 1, total,
                          f"{got / 1e6:.1f} / {total / 1e6:.1f} Mo")
             return True, updater.install_binary(on_bytes)
-        progress("Mise à jour des sources (git pull)…", 0, 0, "")
-        updater.install_git()
+        progress("Mise à jour des sources (tag signé)…", 0, 0, "")
+        updater.install_git(tag)
         return True, None
     except updater.UpdateError as e:
         return False, "Téléchargement annulé." if cancelled() else str(e)
@@ -126,7 +128,7 @@ class UpdateBanner(QFrame):
         if mode is None:
             QDesktopServices.openUrl(QUrl(updater.RELEASES_URL))
             return
-        self.worker = Worker(_install, mode)
+        self.worker = Worker(_install, mode, self.latest)
         self.progress.run(self.worker, self._on_installed, disable=(self.install_btn,))
 
     def _on_installed(self, result):

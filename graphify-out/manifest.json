@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   "core/changelog.py": {
-    "mtime": 1797098791.0886595,
-    "seen": 1797098796.4824257,
-    "ast_hash": "e09c1398aff90ea6904b28ecd06a28e4",
+    "mtime": 1797099358.8016467,
+    "seen": 1797099363.808112,
+    "ast_hash": "7de80cedd28bc32b830332722ddc04bc",
     "semantic_hash": ""
   },
   "core/convert.py": {
@@ -102,9 +102,9 @@
     "semantic_hash": ""
   },
   "gui/update_banner.py": {
-    "mtime": 1797098544.4630606,
-    "seen": 1797098796.4824479,
-    "ast_hash": "13312fae4875ba28d9c45829aaf3090c",
+    "mtime": 1797099123.5940573,
+    "seen": 1797099363.808134,
+    "ast_hash": "761b8cdd85b942676a267de15ebedebb",
     "semantic_hash": ""
   },
   "gui/widgets.py": {
@@ -150,9 +150,9 @@
     "semantic_hash": "620992b55846a453dcc29fd1236bc9ff"
   },
   "tests/test_gui_update.py": {
-    "mtime": 1797098562.9776525,
-    "seen": 1797098796.4824595,
-    "ast_hash": "4baf27181b4662413868c40eb037a862",
+    "mtime": 1797099140.7749243,
+    "seen": 1797099363.8081486,
+    "ast_hash": "74c3e4cb14a4759549e6970e82737139",
     "semantic_hash": ""
   },
   "tests/test_main.py": {
@@ -174,21 +174,21 @@
     "semantic_hash": "e0afa84791a791e8851ebe994e7b6cde"
   },
   "updater.py": {
-    "mtime": 1797098511.5540133,
-    "seen": 1797098796.4824662,
-    "ast_hash": "6a59bc3e289e587d34c5e975b9f452d9",
+    "mtime": 1797099273.1251917,
+    "seen": 1797099363.8081572,
+    "ast_hash": "b8773b43d222938c64094f770464beb0",
     "semantic_hash": ""
   },
   "version.py": {
-    "mtime": 1797098791.0726378,
-    "seen": 1797098796.4824674,
-    "ast_hash": "08bdd82112c123ecc09e57050aeac68c",
+    "mtime": 1797099358.78593,
+    "seen": 1797099363.8081584,
+    "ast_hash": "289ad08b7b72d2a0fe25295f861c10b7",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797098756.9683356,
-    "seen": 1797098796.4824684,
-    "ast_hash": "7a06f3992be21e5f9882734e3500c9cb",
+    "mtime": 1797099172.241358,
+    "seen": 1797099363.8081596,
+    "ast_hash": "14eee67c4c9e77035213d66ce78adf50",
     "semantic_hash": ""
   },
   "requirements.txt": {
@@ -243,6 +243,12 @@
     "mtime": 1797098656.6354492,
     "seen": 1797098796.4824624,
     "ast_hash": "de0cb59faa1932eacaed4a5af30aad9d",
+    "semantic_hash": ""
+  },
+  "tests/test_signature.py": {
+    "mtime": 1797099140.7739258,
+    "seen": 1797099363.808154,
+    "ast_hash": "6b23571ad312d9ac9c7c2bb53c9ee8c5",
     "semantic_hash": ""
   }
 }

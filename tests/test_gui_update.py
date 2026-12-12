@@ -40,7 +40,7 @@ class ChangelogTest(unittest.TestCase):
 
 class InstallBinaryTest(unittest.TestCase):
     def test_release_without_sha256_refused_before_download(self):
-        release = ("v9.9.9", "https://example.invalid/bin", 10, None)
+        release = ("v9.9.9", "https://example.invalid/bin", 10, None, None)
         with mock.patch.object(updater, '_fetch_release', lambda: release), \
                 mock.patch.object(updater.urllib.request, 'urlopen') as urlopen:
             with self.assertRaisesRegex(updater.UpdateError, "SHA-256"):

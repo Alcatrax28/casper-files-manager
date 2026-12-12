@@ -18,7 +18,9 @@ Chaque module est une page de la fenêtre, accessible à la souris ou par sa tou
 
 Partout : choix des dossiers par les fenêtres natives du bureau (en français), listes à cases à cocher, opérations longues en tâche de fond avec barre de progression (calculée sur les octets traités : une vidéo de 2 Go pèse son poids), chat animé et bouton **Annuler** (le fichier en cours est abandonné proprement, rien de partiel n'est laissé).
 
-**Mise à jour** : au lancement, la dernière [release GitHub](https://github.com/Alcatrax28/casper-pictures-saver/releases) est vérifiée en tâche de fond (résultat mis en cache 24 h, silencieux hors ligne). Si une version plus récente existe, une fenêtre présente ses nouveautés (celles de toutes les versions manquées) : **Installer maintenant** télécharge le binaire et vérifie son empreinte SHA-256, ou fait un `git pull` si le programme tourne depuis les sources, puis redémarre ; **Plus tard** laisse une bannière (**Installer**, ou **F9**, à tout moment). **Aide → Vérifier les mises à jour** relance la vérification sans redémarrer le programme. En cas d'échec, la version en place reste intacte.
+**Mise à jour** : au lancement, la dernière [release GitHub](https://github.com/Alcatrax28/casper-pictures-saver/releases) est vérifiée en tâche de fond (résultat mis en cache 24 h, silencieux hors ligne). Si une version plus récente existe, une fenêtre présente ses nouveautés (celles de toutes les versions manquées) : **Installer maintenant** télécharge le binaire et vérifie son empreinte SHA-256 et sa **signature**, ou, si le programme tourne depuis les sources, avance jusqu'au tag de la release après avoir vérifié sa signature (`git verify-tag`), puis redémarre ; **Plus tard** laisse une bannière (**Installer**, ou **F9**, à tout moment). **Aide → Vérifier les mises à jour** relance la vérification sans redémarrer le programme. En cas d'échec, la version en place reste intacte.
+
+**Signature des releases** : la SHA-256 vient du même GitHub que le binaire et ne prouve que l'intégrité. Chaque release est en plus signée avec une clé SSH ed25519 qui ne quitte pas le PC du mainteneur ; sa clé publique est intégrée au programme (`updater.PUBLIC_KEY`). Un compte GitHub volé ne suffit donc pas à pousser une mise à jour piégée : sans signature valide, rien n'est installé. La vérification utilise `ssh-keygen` (OpenSSH).
 
 ### F1 — Téléchargement depuis Android (KDE Connect)
 
@@ -113,6 +115,17 @@ Si une mise à jour apporte une nouvelle dépendance (c'est le cas de PySide6 en
 venv/bin/pip install pyinstaller
 venv/bin/pyinstaller casper-pictures-saver.spec --clean
 ./dist/casper-pictures-saver
+```
+
+### Publier une release signée (mainteneur)
+
+La clé privée `~/.ssh/casper-release` (protégée par une phrase de passe) ne quitte jamais le PC ; sa clé publique est `updater.PUBLIC_KEY`. Le binaire et le tag doivent être signés, sinon les versions installées refusent la mise à jour :
+
+```bash
+ssh-keygen -Y sign -f ~/.ssh/casper-release -n casper-pictures-saver dist/casper-pictures-saver
+git -c gpg.format=ssh -c user.signingkey=~/.ssh/casper-release tag -s vX.Y.Z -m "vX.Y.Z"
+git push origin vX.Y.Z
+gh release create vX.Y.Z dist/casper-pictures-saver dist/casper-pictures-saver.sig --notes-file notes.md --latest
 ```
 
 ### Tests

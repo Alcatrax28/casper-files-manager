@@ -1,6 +1,14 @@
 """Historique des versions : (version, "date  —  titre", lignes)."""
 
 ENTRIES = [
+    ("v2.5.0", "2026-12-12  —  Releases signées", [
+        "[Application]  Sécurité des mises à jour",
+        "      Chaque release est signée avec la clé du mainteneur, qui ne quitte",
+        "      pas son PC. Une mise à jour non signée, signée par une autre clé ou",
+        "      modifiée après signature est refusée : un compte GitHub volé ne",
+        "      suffit plus à pousser une version piégée.",
+        "      Depuis les sources : seuls les tags signés sont installés.",
+    ]),
     ("v2.4.0", "2026-12-12  —  Préférences, mises à jour, JPG au téléchargement", [
         "[F1]  Téléchargement",
         "      Option « Convertir les images en JPG » : les images copiées qui ne",

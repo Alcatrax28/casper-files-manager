@@ -11,10 +11,17 @@ Vérification de mise à jour — dernière release GitHub.
 
 Installation (déclenchée par l'utilisateur, F9 dans le menu) :
 - binaire PyInstaller : téléchargement de l'asset de la release à côté de
-  l'exécutable, vérification taille + SHA-256 (empreinte publiée par GitHub),
-  puis remplacement atomique (os.replace) ;
-- lancement depuis les sources (dépôt git) : `git pull --ff-only`.
+  l'exécutable, vérification taille + SHA-256 (empreinte publiée par GitHub)
+  et SIGNATURE, puis remplacement atomique (os.replace) ;
+- lancement depuis les sources (dépôt git) : le tag de la release doit être
+  signé, puis `git merge --ff-only <tag>`.
 Dans les deux cas, restart() relance ensuite le programme à jour.
+
+Signature : la SHA-256 vient du même GitHub que le binaire, elle ne prouve
+que l'intégrité. La signature (clé SSH ed25519 du mainteneur, jamais publiée)
+prouve l'origine : un compte GitHub volé ne suffit pas à pousser une mise à
+jour. Vérifiée par `ssh-keygen -Y verify` (OpenSSH) avec PUBLIC_KEY ci-dessous ;
+sans signature valide, rien n'est installé.
 """
 
 import hashlib
@@ -23,6 +30,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -42,6 +50,10 @@ _DL_TIMEOUT = 30         # secondes sans données avant abandon du téléchargem
 _DL_CHUNK   = 256 * 1024
 ASSET_NAME  = 'casper-pictures-saver'   # nom du binaire attaché aux releases
 SOURCE_DIR  = Path(__file__).resolve().parent
+SIG_SUFFIX  = '.sig'
+SIGNER      = 'casper-pictures-saver'
+# Clé publique des releases ; la clé privée reste sur le PC du mainteneur.
+PUBLIC_KEY  = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDR1wiTMDh/J9FK+oDxxInCVn5jZGaEnLv8v8thAJLhK"
 
 _CACHE_FILE = (
     Path(os.environ.get('XDG_CACHE_HOME', Path.home() / '.cache'))
@@ -183,8 +195,54 @@ def install_mode():
     return None
 
 
+def _allowed_signers(folder):
+    """Fichier allowed_signers d'OpenSSH : seule PUBLIC_KEY peut signer (binaire et tags git)."""
+    f = Path(folder) / 'allowed_signers'
+    f.write_text(f'{SIGNER} namespaces="{SIGNER},git" {PUBLIC_KEY}\n', encoding='utf-8')
+    return f
+
+
+def _system_env():
+    """
+    Environnement pour un programme du système : le binaire PyInstaller pointe
+    LD_LIBRARY_PATH vers ses propres bibliothèques (OpenSSL…), que ssh-keygen ne doit pas charger.
+    """
+    env = dict(os.environ)
+    if 'LD_LIBRARY_PATH_ORIG' in env:
+        env['LD_LIBRARY_PATH'] = env['LD_LIBRARY_PATH_ORIG']
+    elif getattr(sys, 'frozen', False):
+        env.pop('LD_LIBRARY_PATH', None)
+    return env
+
+
+def verify_signature(path, signature):
+    """Lève UpdateError si signature (octets) n'est pas une signature de path par PUBLIC_KEY."""
+    with tempfile.TemporaryDirectory() as d:
+        sig = Path(d) / 'file.sig'
+        sig.write_bytes(signature)
+        try:
+            with open(path, 'rb') as data:
+                r = subprocess.run(['ssh-keygen', '-Y', 'verify', '-f', str(_allowed_signers(d)),
+                                    '-I', SIGNER, '-n', SIGNER, '-s', str(sig)],
+                                   stdin=data, capture_output=True, timeout=60, env=_system_env())
+        except FileNotFoundError:
+            raise UpdateError("ssh-keygen (OpenSSH) est introuvable : impossible de vérifier "
+                              "la signature — mise à jour refusée.")
+        except subprocess.TimeoutExpired:
+            raise UpdateError("Vérification de la signature trop longue — mise à jour refusée.")
+    if r.returncode != 0:
+        raise UpdateError("Signature invalide : ce fichier ne vient pas du mainteneur — "
+                          "mise à jour refusée.")
+
+
+def _download(url, limit=64 * 1024):
+    req = urllib.request.Request(url, headers={'User-Agent': f'casper-pictures-saver/{__version__}'})
+    with urllib.request.urlopen(req, timeout=_DL_TIMEOUT) as resp:
+        return resp.read(limit)
+
+
 def _fetch_release():
-    """Infos de la dernière release : (tag, url, taille, sha256 ou None)."""
+    """Infos de la dernière release : (tag, url, taille, sha256 ou None, url de la signature ou None)."""
     req = urllib.request.Request(
         API_URL,
         headers={
@@ -197,12 +255,12 @@ def _fetch_release():
             data = json.loads(resp.read().decode('utf-8'))
     except Exception as e:
         raise UpdateError(f"GitHub injoignable : {e}")
-    for asset in data.get('assets', []):
-        if asset.get('name') == ASSET_NAME:
-            digest = asset.get('digest') or ''
-            sha = digest[7:] if digest.startswith('sha256:') else None
-            return (data.get('tag_name'), asset['browser_download_url'],
-                    asset['size'], sha)
+    assets = {a.get('name'): a for a in data.get('assets', [])}
+    if asset := assets.get(ASSET_NAME):
+        digest = asset.get('digest') or ''
+        sha = digest[7:] if digest.startswith('sha256:') else None
+        sig = assets.get(ASSET_NAME + SIG_SUFFIX, {}).get('browser_download_url')
+        return (data.get('tag_name'), asset['browser_download_url'], asset['size'], sha, sig)
     raise UpdateError(f"Aucun binaire « {ASSET_NAME} » dans la release "
                       f"{data.get('tag_name')}.")
 
@@ -214,9 +272,11 @@ def install_binary(progress=None):
     Retourne le tag installé. Lève UpdateError en cas d'échec — l'exécutable
     en place n'est alors jamais modifié.
     """
-    tag, url, size, sha = _fetch_release()
+    tag, url, size, sha, sig_url = _fetch_release()
     if not sha:   # sans empreinte, rien ne garantit que le fichier reçu est le bon
         raise UpdateError("Empreinte SHA-256 absente de la release — mise à jour refusée.")
+    if not sig_url:
+        raise UpdateError("Release non signée — mise à jour refusée.")
     exe = Path(sys.executable).resolve()
     tmp = exe.with_name(f".{exe.name}.update")
     h   = hashlib.sha256()
@@ -236,6 +296,7 @@ def install_binary(progress=None):
             raise UpdateError(f"Téléchargement incomplet ({got}/{size} octets).")
         if sha and h.hexdigest() != sha:
             raise UpdateError("Empreinte SHA-256 invalide — fichier corrompu.")
+        verify_signature(tmp, _download(sig_url))
         os.chmod(tmp, 0o755)
         os.replace(tmp, exe)
         _save_cache({})   # force une nouvelle vérification au redémarrage
@@ -248,10 +309,11 @@ def install_binary(progress=None):
     return tag
 
 
-def install_git():
+def install_git(tag=None):
     """
-    Met à jour les sources via `git pull --ff-only`. Retourne la sortie git.
-    Refuse si des modifications locales non commitées existent.
+    Met à jour les sources jusqu'au tag de la dernière release, seulement s'il est
+    signé par PUBLIC_KEY (`git verify-tag`), puis `git merge --ff-only`.
+    Retourne la sortie git. Refuse si des modifications locales non commitées existent.
     """
     def git(*args):
         return subprocess.run(['git', '-C', str(SOURCE_DIR), *args],
@@ -260,14 +322,25 @@ def install_git():
         if git('status', '--porcelain', '--untracked-files=no').stdout.strip():
             raise UpdateError("Modifications locales non commitées — "
                               "mise à jour annulée (commitez ou annulez-les).")
-        r = git('pull', '--ff-only')
+        tag = tag or (_fetch_latest() or (None,))[0]
+        if not tag:
+            raise UpdateError("GitHub injoignable : dernière release inconnue.")
+        r = git('fetch', '--tags', 'origin')
+        if r.returncode != 0:
+            raise UpdateError("git fetch a échoué (réseau ?).")
+        with tempfile.TemporaryDirectory() as d:
+            r = git('-c', f'gpg.ssh.allowedSignersFile={_allowed_signers(d)}', 'verify-tag', tag)
+        if r.returncode != 0:
+            raise UpdateError(f"Le tag {tag} n'est pas signé par le mainteneur — "
+                              "mise à jour refusée.")
+        r = git('merge', '--ff-only', tag)
     except FileNotFoundError:
         raise UpdateError("git est introuvable.")
     except subprocess.TimeoutExpired:
-        raise UpdateError("git pull a expiré (réseau ?).")
+        raise UpdateError("git a expiré (réseau ?).")
     if r.returncode != 0:
         raise UpdateError((r.stderr or r.stdout).strip().splitlines()[-1]
-                          if (r.stderr or r.stdout).strip() else "git pull a échoué.")
+                          if (r.stderr or r.stdout).strip() else "git merge a échoué.")
     _save_cache({})   # force une nouvelle vérification au redémarrage
     return r.stdout.strip()
 

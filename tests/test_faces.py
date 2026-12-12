@@ -144,11 +144,45 @@ class FacesTest(unittest.TestCase):
         self.assertEqual(len(either), 5)
 
         dest = Path(self.tmp.name) / "album"
-        s = albums.copy_album(either, dest)
-        self.assertEqual((s['copied'], s['identical'], s['errors']), (5, 0, []))
+        s = albums.make_album(either, dest)
+        self.assertEqual((s['done'], s['identical'], s['errors']), (5, 0, []))
         self.assertTrue(all(p.exists() for p in either))               # copie, pas déplacement
-        s = albums.copy_album(either, dest)
-        self.assertEqual((s['copied'], s['identical']), (0, 5))        # relance : rien en double
+        s = albums.make_album(either, dest)
+        self.assertEqual((s['done'], s['identical']), (0, 5))        # relance : rien en double
+
+    def test_album_move_and_optional_blur(self):
+        from PIL import Image
+        noise = np.random.default_rng(1).integers(0, 255, (150, 200, 3), dtype=np.uint8)
+        for k, stem in enumerate(["alice-bob_20", "alice_21"]):
+            Image.fromarray(noise).save(self.lib / f"{stem}.jpg", quality=95)
+        self.scan()
+        c = self.conn()
+        alice = fc.name_faces(c, group_of(c, "alice"), "Alice")
+        bob = fc.name_faces(c, group_of(c, "bob"), "Bob")
+        paths = [self.lib / "alice-bob_20.jpg", self.lib / "alice_21.jpg"]
+
+        dest = Path(self.tmp.name) / "album"
+        blur = fc.blur_boxes(c, paths, [bob])                         # seul Bob est flouté
+        self.assertEqual(blur, {paths[0]: [(10, 0, 50, 50)], paths[1]: []})
+        s = albums.make_album(paths, dest, move=True, blur=blur)
+        self.assertEqual((s['done'], s['blurred'], s['errors']), (2, 1, []))
+        self.assertEqual(sorted(p.name for p in (dest / "original").iterdir()),
+                         ["alice-bob_20.jpg", "alice_21.jpg"])
+        self.assertEqual(sorted(p.name for p in (dest / "flou").iterdir()),
+                         ["alice-bob_20.jpg", "alice_21.jpg"])
+        self.assertFalse(paths[0].exists())                           # déplacée
+        orig = np.asarray(Image.open(dest / "original" / "alice-bob_20.jpg"), dtype=int)
+        flou = np.asarray(Image.open(dest / "flou" / "alice-bob_20.jpg"), dtype=int)
+        self.assertGreater(np.abs(orig[10:40, 30:50] - flou[10:40, 30:50]).mean(), 30)  # Bob illisible
+        self.assertLess(np.abs(orig[:, 150:] - flou[:, 150:]).mean(), 8)                # le reste intact
+
+        fc.moved(c, s['moved'])                                       # noms conservés
+        self.assertEqual([p.parent.name for p in fc.photos_with(c, [alice]) if p.name.endswith("_20.jpg")],
+                         ["original"])
+
+        s = albums.make_album([self.lib / "alice_1.jpg"], dest, move=True)   # sans flou : option
+        self.assertFalse((dest / "flou" / "alice_1.jpg").exists())
+        self.assertTrue((dest / "alice_1.jpg").exists())
 
     def test_background_category_proposes_reseen_faces(self):
         self.scan()

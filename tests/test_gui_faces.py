@@ -82,10 +82,24 @@ class FacesPagesTest(unittest.TestCase):
         album.people.topLevelItem(0).setCheckState(0, Qt.Checked)
         self.assertEqual(album.photos.topLevelItemCount(), 3)
         album.dest.setText(str(self.root / "album"))
-        album._copy()
+        album._go()
         _wait(album.worker)
         self.assertEqual(len(list((self.root / "album").iterdir())), 3)
         self.assertEqual(len(list(self.lib.iterdir())), 4)             # originaux en place
+        self.assertFalse(album.blur.isChecked())                       # flou : option, décochée
+
+        album.move.setChecked(True)                                    # déplacer + flouter Alice
+        album.blur.setChecked(True)
+        album.blur_list.topLevelItem(0).setCheckState(0, Qt.Checked)
+        album.dest.setText(str(self.root / "album2"))
+        with mock.patch.object(QMessageBox, 'question', lambda *a, **k: QMessageBox.Yes):
+            album._go()
+            _wait(album.worker)
+        self.assertEqual(len(list((self.root / "album2" / "original").iterdir())), 3)
+        self.assertEqual(len(list((self.root / "album2" / "flou").iterdir())), 3)
+        self.assertEqual(len(list(self.lib.iterdir())), 1)             # seule bob_4 reste
+        self.assertEqual({Path(album.photos.topLevelItem(i).data(0, Qt.UserRole)).parent.name
+                          for i in range(album.photos.topLevelItemCount())}, {"original"})
 
     def test_animals_mode_and_album_tags(self):
         for k, stem in enumerate(["echo_5", "alice-echo_6"]):
@@ -111,8 +125,8 @@ class FacesPagesTest(unittest.TestCase):
 
         album = AlbumPage()
         album.show()
-        tags = {album.people.topLevelItem(i).text(0): album.people.topLevelItem(i)
-                for i in range(album.people.topLevelItemCount())}
+        tags = {album.animals.topLevelItem(i).text(0): album.animals.topLevelItem(i)
+                for i in range(album.animals.topLevelItemCount())}
         self.assertEqual(sorted(tags), ["Chats", "Echo"])
         tags["Chats"].setCheckState(0, Qt.Checked)
         self.assertEqual(album.photos.topLevelItemCount(), 2)

@@ -1,6 +1,15 @@
 """Historique des versions : (version, "date  —  titre", lignes)."""
 
 ENTRIES = [
+    ("v2.5.1", "2026-12-12  —  Albums : déplacer et flouter", [
+        "[F7]  Albums",
+        "      Onglets « Personnes » et « Animaux » pour choisir les étiquettes.",
+        "      Copier ou déplacer : une photo déplacée garde ses visages et noms.",
+        "      Option « Flouter les visages de : » (décochée par défaut) :",
+        "      personnes, catégories ou inconnus choisis rendus illisibles,",
+        "      position GPS retirée. En déplacement, l'album contient",
+        "      « original » et « flou ». Les originaux ne sont jamais modifiés.",
+    ]),
     ("v2.5.0", "2026-12-12  —  Releases signées", [
         "[Application]  Sécurité des mises à jour",
         "      Chaque release est signée avec la clé du mainteneur, qui ne quitte",

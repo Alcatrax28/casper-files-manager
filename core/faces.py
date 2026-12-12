@@ -562,6 +562,27 @@ def photo_faces(conn, path):
         WHERE ph.path = ? AND f.ignored = 0""", (str(path),)).fetchall()
 
 
+def blur_boxes(conn, paths, person_ids, unknown=False):
+    """
+    {chemin: [(x, y, w, h)]} des visages à flouter sur ces photos : ceux des noms
+    choisis (validés ou proposés : dans le doute, on floute), et les inconnus si unknown.
+    """
+    chosen = set(person_ids)
+    out = {}
+    for path in paths:
+        out[path] = [(x, y, w, h) for x, y, w, h, pid in conn.execute(
+            "SELECT f.x, f.y, f.w, f.h, f.person_id FROM faces f JOIN photos ph ON ph.id = f.photo_id "
+            "WHERE ph.path = ? AND f.kind = 'face' AND f.ignored = 0", (str(path),))
+            if pid in chosen or (unknown and pid is None)]
+    return out
+
+
+def moved(conn, pairs):
+    """Photos déplacées par F7 : leurs visages et leurs noms suivent."""
+    conn.executemany("UPDATE photos SET path = ? WHERE path = ?", [(str(b), str(a)) for a, b in pairs])
+    conn.commit()
+
+
 def photos_with(conn, tags, every=True):
     """
     Chemins des photos où figurent les étiquettes choisies : toutes (every) ou au

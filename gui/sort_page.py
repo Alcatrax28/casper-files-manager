@@ -4,14 +4,14 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QBrush, QColor
-from PySide6.QtWidgets import (QButtonGroup, QFileDialog, QFormLayout, QHBoxLayout,
+from PySide6.QtWidgets import (QButtonGroup, QFormLayout, QHBoxLayout,
                                QHeaderView, QLabel, QLineEdit, QMessageBox,
                                QPushButton, QRadioButton, QVBoxLayout,
                                QWidget)
 
 from core import sort as st
 
-from .widgets import CheckTree, ProgressPanel, Worker
+from .widgets import CheckTree, ProgressPanel, Worker, pick_dir
 
 ORANGE = QBrush(QColor(210, 120, 0))
 
@@ -53,7 +53,7 @@ class SortPage(QWidget):
         self.progress = ProgressPanel()
 
         # ── Aperçu ──
-        self.tree = CheckTree(["Fichier", "Année", "Date trouvée via", "Destination"])
+        self.tree = CheckTree(["Fichier", "Année", "Date trouvée via", "Destination"], paths=(0, 3))
         self.tree.setSortingEnabled(True)
         self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
         self.tree.header().setSectionResizeMode(3, QHeaderView.Stretch)
@@ -82,7 +82,7 @@ class SortPage(QWidget):
 
         def pick():
             start = edit.text() or self.src[0].text()
-            if d := QFileDialog.getExistingDirectory(self, title, start):
+            if d := pick_dir(self, title, start):
                 edit.setText(d)
         btn.clicked.connect(pick)
         row = QHBoxLayout()

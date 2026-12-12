@@ -1,6 +1,25 @@
 """Historique des versions : (version, "date  —  titre", lignes)."""
 
 ENTRIES = [
+    ("v2.4.0", "2026-12-12  —  Préférences, mises à jour, JPG au téléchargement", [
+        "[F1]  Téléchargement",
+        "      Option « Convertir les images en JPG » : les images copiées qui ne",
+        "      sont pas en JPG (HEIC, PNG…) sont converties comme dans F3 ;",
+        "      l'original va à la corbeille et n'est jamais retéléchargé.",
+        "",
+        "[Application]  Mises à jour",
+        "      Une fenêtre présente les nouveautés de chaque version manquée :",
+        "      « Installer maintenant » ou « Plus tard » (la bannière reste).",
+        "      Aide → Vérifier les mises à jour, sans relancer le programme.",
+        "",
+        "[Application]  Préférences",
+        "      Dossier de travail par défaut : les fenêtres de choix de dossier",
+        "      (Parcourir…) s'ouvrent dedans.",
+        "",
+        "[Application]  Affichage",
+        "      Noms de fichiers en police à chasse fixe du système dans toutes",
+        "      les listes et la barre de progression.",
+    ]),
     ("v2.3.0", "2026-12-08  —  Tri des visages plus rapide", [
         "[F6]  Visages et animaux",
         "      « Chercher d'autres photos » : tous les visages validés d'une",

@@ -6,6 +6,10 @@ Sauvegarde des photos / vidéos d'un téléphone Android via KDE Connect, sans i
 
 Un fichier est « déjà sauvegardé » si un fichier de même contenu (taille + MD5
 complet) existe dans la destination ou dans le dossier de comparaison.
+
+Option to_jpg : les images copiées qui ne sont pas en JPG (HEIC, PNG…) sont
+converties (F3, qualité 95), l'original va à la corbeille. Sa signature est gardée
+dans le cache de la destination (« converted ») : il n'est jamais retéléchargé.
 """
 
 import hashlib
@@ -14,7 +18,10 @@ import os
 import shutil
 from pathlib import Path
 
+from . import convert as cv
 from . import kdeconnect
+
+JPG_MODE = next(i for i, m in enumerate(cv.MODES) if m[3] == 'img_jpg')
 
 PHOTO_EXT = {'.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.heic', '.heif'}
 VIDEO_EXT = {'.mp4', '.mov', '.avi', '.mkv', '.3gp', '.m4v', '.wmv'}
@@ -63,17 +70,29 @@ def file_signature(path, on_chunk=_noop):
         return None
 
 
-def _load_cache(folder):
+def _load_json(folder):
     try:
-        return json.loads((folder / CACHE_FILE).read_text(encoding='utf-8')).get('entries', {})
-    except (OSError, ValueError, AttributeError):
+        data = json.loads((folder / CACHE_FILE).read_text(encoding='utf-8'))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
         return {}
 
 
-def _save_cache(folder, entries):
+def _load_cache(folder):
+    return _load_json(folder).get('entries', {})
+
+
+def _converted(folder):
+    """Signatures des originaux convertis en JPG puis mis à la corbeille."""
+    return {tuple(sig) for sig in _load_json(folder).get('converted', [])}
+
+
+def _save_cache(folder, entries, converted=None):
+    converted = _converted(folder) if converted is None else converted
     try:
-        (folder / CACHE_FILE).write_text(json.dumps({'version': 2, 'entries': entries},
-                                                    ensure_ascii=False), encoding='utf-8')
+        (folder / CACHE_FILE).write_text(json.dumps(
+            {'version': 2, 'entries': entries, 'converted': sorted(converted)},
+            ensure_ascii=False), encoding='utf-8')
     except OSError:
         pass   # cache facultatif : on re-hachera la prochaine fois
 
@@ -121,7 +140,7 @@ def index(folder, exts, progress=_noop, cancelled=_noop):
             new[rel] = {'size': sig[0], 'mtime': mtime, 'md5': sig[1]}
     if files:
         _save_cache(folder, new)   # entrées des fichiers supprimés abandonnées
-    return sigs
+    return sigs | _converted(folder)
 
 
 # ─── Transfert ───────────────────────────────────────────────────────────────
@@ -161,7 +180,7 @@ def transfer(src, dest, existing, exts, mount=None, progress=_noop, cancelled=_n
     """
     src, dest = Path(src), Path(dest)
     stats = {'copied': 0, 'skipped': 0, 'errors': [], 'cancelled': False,
-             'conn_lost': False, 'source': str(src)}
+             'conn_lost': False, 'source': str(src), 'new': []}
     for leftover in dest.glob(f".*{PART_SUFFIX}"):   # restes d'une session interrompue
         leftover.unlink(missing_ok=True)
     progress("Liste des fichiers du téléphone…", 0, 0, str(src))
@@ -195,9 +214,11 @@ def transfer(src, dest, existing, exts, mount=None, progress=_noop, cancelled=_n
                     tmp.unlink()
                     stats['skipped'] += 1
                 else:
-                    tmp.rename(_free_dest(dest, rel.name))
+                    dst = _free_dest(dest, rel.name)
+                    tmp.rename(dst)
                     existing.add(sig)
                     stats['copied'] += 1
+                    stats['new'].append((dst, sig))
                 break
             except OSError as e:
                 tmp.unlink(missing_ok=True)
@@ -221,8 +242,29 @@ def transfer(src, dest, existing, exts, mount=None, progress=_noop, cancelled=_n
     return stats
 
 
-def backup(device_id, dest, compare, exts, progress=_noop, cancelled=_noop):
-    """Monte, indexe, transfère, démonte. Lève BackupError si le montage échoue."""
+def to_jpg(dest, new, remove=Path.unlink, progress=_noop, cancelled=_noop):
+    """
+    Convertit en JPG les images de new [(chemin, signature)] qui n'y sont pas déjà ;
+    chaque original converti est passé à remove (corbeille) et sa signature retenue.
+    Retourne {'converted', 'convert_errors': [(nom, message)]}.
+    """
+    images = [(p, sig) for p, sig in new if p.suffix.lower() in cv.source_ext(JPG_MODE)]
+    if not images:
+        return {'converted': 0, 'convert_errors': []}
+    ok, failures, _ = cv.convert(cv.plan([p for p, _ in images], JPG_MODE), JPG_MODE,
+                                 keep=False, remove=remove, progress=progress, cancelled=cancelled)
+    gone = {sig for p, sig in images if not p.exists()}
+    if gone:
+        _save_cache(dest, _load_cache(dest), _converted(dest) | gone)
+    return {'converted': ok, 'convert_errors': [(p.name, msg) for p, msg in failures]}
+
+
+def backup(device_id, dest, compare, exts, jpg=False, remove=Path.unlink,
+           progress=_noop, cancelled=_noop):
+    """
+    Monte, indexe, transfère, démonte, puis (jpg) convertit en JPG les images
+    copiées. Lève BackupError si le montage échoue.
+    """
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
     progress("Connexion au téléphone (montage SFTP)…", 0, 0, "")
@@ -236,5 +278,11 @@ def backup(device_id, dest, compare, exts, progress=_noop, cancelled=_noop):
             existing |= index(Path(compare), exts, progress, cancelled)
         if cancelled():
             return {'copied': 0, 'skipped': 0, 'errors': [], 'cancelled': True,
-                    'conn_lost': False, 'source': str(src)}
-        return transfer(src, dest, existing, exts, dm, progress, cancelled)
+                    'conn_lost': False, 'source': str(src), 'new': [],
+                    'converted': 0, 'convert_errors': []}
+        stats = transfer(src, dest, existing, exts, dm, progress, cancelled)
+    stats.update(converted=0, convert_errors=[])
+    if jpg and not stats['cancelled']:   # téléphone démonté : conversion en local
+        stats.update(to_jpg(dest, stats['new'], remove, progress, cancelled))
+        stats['cancelled'] = cancelled()
+    return stats

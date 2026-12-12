@@ -4,13 +4,13 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QSize, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QImageReader, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QListView, QListWidget, QListWidgetItem, QMessageBox,
                                QPushButton, QRadioButton, QSplitter, QVBoxLayout, QWidget)
 
 from core import faces as fc
 
-from .widgets import ProgressPanel, Worker
+from .widgets import ProgressPanel, Worker, pick_dir
 
 DATA = Qt.UserRole
 GREEN, ORANGE, GREY = QColor(46, 160, 67), QColor(230, 140, 20), QColor(150, 150, 150)
@@ -178,7 +178,7 @@ class FacesPage(QWidget):
     # ── Analyse ──────────────────────────────────────────────────────────────
 
     def _browse(self):
-        d = QFileDialog.getExistingDirectory(self, "Dossier de photos", self.folder.text())
+        d = pick_dir(self, "Dossier de photos", self.folder.text())
         if d:
             self.folder.setText(d)
 

@@ -1,6 +1,13 @@
-"""F9 — Bannière « mise à jour disponible » et installation (logique : updater.py)."""
+"""
+F9 — Mise à jour : fenêtre avec les nouveautés (Installer maintenant / Plus tard),
+bannière qui reste tant qu'elle n'est pas installée, vérification à la demande
+(menu Aide). Logique : updater.py.
+"""
 
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel,
+                               QMessageBox, QPushButton, QTextBrowser, QVBoxLayout)
 
 import updater
 from version import __version__
@@ -8,8 +15,39 @@ from version import __version__
 from .widgets import ProgressPanel, Worker
 
 
-def _check(progress, cancelled):
-    return updater.check()
+def _check(manual, progress, cancelled):
+    return updater.check_now() if manual else updater.check()
+
+
+def ask(parent, latest, notes, mode):
+    """Fenêtre « mise à jour disponible » avec les nouveautés. True : installer maintenant."""
+    dlg = QDialog(parent)
+    dlg.setWindowTitle("Mise à jour disponible")
+    dlg.resize(700, 520)
+    if mode == 'binary':
+        how = "Le binaire sera téléchargé depuis GitHub et vérifié (SHA-256), puis le programme redémarrera."
+    elif mode == 'git':
+        how = "Les sources seront mises à jour (« git pull »), puis le programme redémarrera."
+    else:
+        how = ("Installation automatique impossible ici (dossier du programme non inscriptible, "
+               "ou lancement hors binaire / dépôt git) : téléchargez-la depuis GitHub.")
+    head = QLabel(f"<b>Nouvelle version : v{__version__} → {latest}</b><br>{how}")
+    head.setWordWrap(True)
+    body = QTextBrowser()
+    body.setOpenExternalLinks(True)
+    body.setMarkdown(notes or "*Pas de notes de version.*")
+    buttons = QDialogButtonBox()
+    buttons.addButton("Installer maintenant" if mode else "Ouvrir la page de téléchargement",
+                      QDialogButtonBox.AcceptRole)
+    buttons.addButton("Plus tard", QDialogButtonBox.RejectRole)
+    buttons.accepted.connect(dlg.accept)
+    buttons.rejected.connect(dlg.reject)
+    lay = QVBoxLayout(dlg)
+    lay.addWidget(head)
+    lay.addWidget(QLabel("Nouveautés :"))
+    lay.addWidget(body, 1)
+    lay.addWidget(buttons)
+    return dlg.exec() == QDialog.Accepted
 
 
 def _install(mode, progress, cancelled):
@@ -48,35 +86,45 @@ class UpdateBanner(QFrame):
         lay.addWidget(self.progress)
         self.hide()
 
-    def check(self):
-        """Vérification en tâche de fond (cache 24 h, silencieuse hors ligne)."""
-        self.worker = Worker(_check)
-        self.worker.succeeded.connect(self._on_checked)
+    def check(self, manual=False):
+        """
+        Vérification en tâche de fond. Au lancement : cache 24 h, silencieuse hors
+        ligne. manual (menu Aide) : toujours en ligne, et le résultat est toujours dit.
+        """
+        if self.worker and self.worker.isRunning():
+            return
+        self.worker = Worker(_check, manual)
+        self._result = None
+        self.worker.succeeded.connect(lambda r: setattr(self, '_result', r))
+        # Traité une fois le fil terminé : install() refuse tant qu'une tâche tourne
+        self.worker.finished.connect(lambda: self._on_checked(self._result, manual))
         self.worker.start()
 
-    def _on_checked(self, latest):
-        self.latest = latest
+    def _on_checked(self, result, manual=False):
+        ok, latest = (result or (False, None)) if manual else (True, result)
         if latest:
+            self.latest = latest
             self.text.setText(f"<b>Mise à jour disponible :</b> v{__version__} → {latest}")
             self.show()
+            self.install()
+        elif not manual:
+            pass
+        elif not ok:
+            QMessageBox.warning(self, "Mise à jour", "GitHub est injoignable : vérification "
+                                "impossible pour le moment (connexion Internet ?).")
+        else:
+            QMessageBox.information(self, "Mise à jour",
+                                    f"Vous utilisez la dernière version (v{__version__}).")
 
     def install(self):
+        """Montre les nouveautés ; installe si l'utilisateur le choisit (sinon : plus tard)."""
         if not self.latest or (self.worker and self.worker.isRunning()):
             return
         mode = updater.install_mode()
+        if not ask(self.window(), self.latest, updater.notes(), mode):
+            return   # la bannière reste : Installer (F9) à tout moment
         if mode is None:
-            QMessageBox.information(
-                self, "Mise à jour",
-                f"Nouvelle version disponible : {self.latest}<br><br>"
-                "Mise à jour automatique impossible ici (dossier du programme non inscriptible, "
-                "ou lancement hors binaire / dépôt git).<br>Téléchargez-la manuellement :<br>"
-                f"<a href='{updater.RELEASES_URL}'>{updater.RELEASES_URL}</a>")
-            return
-        how = ("Le binaire sera téléchargé depuis GitHub et vérifié (SHA-256)" if mode == 'binary'
-               else "Les sources seront mises à jour via « git pull »")
-        if QMessageBox.question(self, "Installer la mise à jour",
-                                f"v{__version__} → {self.latest}\n\n{how}, "
-                                "puis le programme redémarrera.") != QMessageBox.Yes:
+            QDesktopServices.openUrl(QUrl(updater.RELEASES_URL))
             return
         self.worker = Worker(_install, mode)
         self.progress.run(self.worker, self._on_installed, disable=(self.install_btn,))

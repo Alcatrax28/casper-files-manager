@@ -5,14 +5,14 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QBrush, QColor
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFormLayout,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout,
                                QHBoxLayout, QHeaderView, QLabel, QLineEdit,
                                QMessageBox, QPushButton, QSpinBox, QVBoxLayout,
                                QWidget)
 
 from core import rename as rn
 
-from .widgets import CheckTree, ProgressPanel, Worker
+from .widgets import CheckTree, ProgressPanel, Worker, pick_dir
 
 PATH = Qt.UserRole
 GREY = QBrush(QColor(128, 128, 128))
@@ -85,7 +85,7 @@ class RenamePage(QWidget):
         self.progress = ProgressPanel()
 
         # ── Aperçu ──
-        self.tree = CheckTree(["Avant", "Après"])
+        self.tree = CheckTree(["Avant", "Après"], paths=(0, 1))
         self.tree.header().setSectionResizeMode(QHeaderView.Stretch)
         self.tree.itemChanged.connect(lambda *_: self._schedule())
 
@@ -168,7 +168,7 @@ class RenamePage(QWidget):
     # ── Chargement ───────────────────────────────────────────────────────────
 
     def _browse(self):
-        d = QFileDialog.getExistingDirectory(self, "Dossier à renommer", self.folder.text())
+        d = pick_dir(self, "Dossier à renommer", self.folder.text())
         if d:
             self.folder.setText(d)
             self._load()

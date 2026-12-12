@@ -4,7 +4,7 @@ Application de bureau (Qt / PySide6) pour sauvegarder, trier et gérer ses photo
 
 ## Fonctionnalités
 
-Chaque module est une page de la fenêtre, accessible à la souris ou par sa touche. L'historique des versions est dans le menu **Aide → Changelog**.
+Chaque module est une page de la fenêtre, accessible à la souris ou par sa touche. L'historique des versions est dans le menu **Aide → Changelog**. **Préférences → Dossier de travail par défaut…** : toutes les fenêtres de choix de dossier (Parcourir…) s'ouvrent dans ce dossier (réglage gardé dans `~/.config/casper-pictures-saver/settings.ini`).
 
 | Touche | Module | Description |
 |--------|--------|-------------|
@@ -18,7 +18,7 @@ Chaque module est une page de la fenêtre, accessible à la souris ou par sa tou
 
 Partout : choix des dossiers par les fenêtres natives du bureau (en français), listes à cases à cocher, opérations longues en tâche de fond avec barre de progression (calculée sur les octets traités : une vidéo de 2 Go pèse son poids), chat animé et bouton **Annuler** (le fichier en cours est abandonné proprement, rien de partiel n'est laissé).
 
-**Mise à jour** : au lancement, la dernière [release GitHub](https://github.com/Alcatrax28/casper-pictures-saver/releases) est vérifiée en tâche de fond (résultat mis en cache 24 h, silencieux hors ligne). Si une version plus récente existe, une bannière s'affiche ; **Installer** (ou **F9**) télécharge le binaire et vérifie son empreinte SHA-256, ou fait un `git pull` si le programme tourne depuis les sources, puis redémarre. En cas d'échec, la version en place reste intacte.
+**Mise à jour** : au lancement, la dernière [release GitHub](https://github.com/Alcatrax28/casper-pictures-saver/releases) est vérifiée en tâche de fond (résultat mis en cache 24 h, silencieux hors ligne). Si une version plus récente existe, une fenêtre présente ses nouveautés (celles de toutes les versions manquées) : **Installer maintenant** télécharge le binaire et vérifie son empreinte SHA-256, ou fait un `git pull` si le programme tourne depuis les sources, puis redémarre ; **Plus tard** laisse une bannière (**Installer**, ou **F9**, à tout moment). **Aide → Vérifier les mises à jour** relance la vérification sans redémarrer le programme. En cas d'échec, la version en place reste intacte.
 
 ### F1 — Téléchargement depuis Android (KDE Connect)
 
@@ -26,6 +26,7 @@ Partout : choix des dossiers par les fenêtres natives du bureau (en français),
 - Choix : photos, vidéos, ou les deux
 - Comparaison par **contenu** (taille + MD5 complet) avec la destination — relancer une sauvegarde ne recopie jamais rien — et, en option, avec un dossier de comparaison (votre photothèque)
 - Cache d'indexation incrémental : seuls les fichiers nouveaux ou modifiés sont re-hachés
+- Option **Convertir les images en JPG** : à la fin du téléchargement, les images copiées qui ne sont pas en JPG (HEIC, PNG, WebP…) sont converties comme dans F3 (qualité 95, métadonnées conservées) ; l'original va à la corbeille et n'est jamais retéléchargé
 - Coupure de KDE Connect en cours de route : le téléphone est attendu (5 min) puis remonté, le transfert reprend
 
 ### F2 — Détection de doublons

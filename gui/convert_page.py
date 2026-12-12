@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout,
                                QHeaderView, QLabel, QLineEdit, QMessageBox,
                                QPushButton, QVBoxLayout, QWidget)
 
@@ -11,7 +11,7 @@ from core import convert as cv
 from core.duplicates import fmt_size, fsize
 
 from .duplicates_page import _trash
-from .widgets import CheckTree, ProgressPanel, Worker
+from .widgets import CheckTree, ProgressPanel, Worker, pick_dir
 
 
 class ConvertPage(QWidget):
@@ -48,7 +48,7 @@ class ConvertPage(QWidget):
         self.progress = ProgressPanel()
 
         # ── Fichiers ──
-        self.tree = CheckTree(["Source", "Taille", "Résultat"])
+        self.tree = CheckTree(["Source", "Taille", "Résultat"], paths=(0, 2))
         self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
         self.tree.header().setSectionResizeMode(2, QHeaderView.Stretch)
         self.tree.itemChanged.connect(self._update_summary)
@@ -77,7 +77,7 @@ class ConvertPage(QWidget):
     # ── Chargement ───────────────────────────────────────────────────────────
 
     def _browse(self):
-        d = QFileDialog.getExistingDirectory(self, "Dossier à convertir", self.folder.text())
+        d = pick_dir(self, "Dossier à convertir", self.folder.text())
         if d:
             self.folder.setText(d)
             self._load()

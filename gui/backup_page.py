@@ -3,14 +3,15 @@
 from html import escape
 from pathlib import Path
 
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFormLayout,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout,
                                QHBoxLayout, QLabel, QLineEdit, QMessageBox,
                                QPushButton, QVBoxLayout, QWidget)
 
 from core import kdeconnect
 from core import backup as bk
 
-from .widgets import ProgressPanel, Worker
+from .duplicates_page import _trash
+from .widgets import ProgressPanel, Worker, pick_dir
 
 
 class BackupPage(QWidget):
@@ -43,6 +44,9 @@ class BackupPage(QWidget):
         cmp = QHBoxLayout()
         cmp.addWidget(self.use_compare)
         cmp.addLayout(cmp_row, 1)
+        self.jpg = QCheckBox("Convertir les images en JPG après le téléchargement (comme F3)")
+        self.jpg.setToolTip("HEIC, PNG, WebP… → JPG qualité 95, métadonnées conservées.\n"
+                            "L'original va à la corbeille et ne sera jamais retéléchargé.")
         hint = QLabel("La destination est toujours vérifiée : relancer la sauvegarde ne recopie "
                       "jamais un fichier déjà présent (comparaison par contenu, pas par nom).")
         hint.setWordWrap(True)
@@ -51,6 +55,7 @@ class BackupPage(QWidget):
         form = QFormLayout()
         form.addRow("Téléphone :", dev)
         form.addRow("Médias :", self.media)
+        form.addRow("", self.jpg)
         form.addRow("Destination :", dest_row)
         form.addRow("", cmp)
         form.addRow("", hint)
@@ -78,7 +83,7 @@ class BackupPage(QWidget):
         btn = QPushButton("Parcourir…")
 
         def pick():
-            if d := QFileDialog.getExistingDirectory(self, title, edit.text()):
+            if d := pick_dir(self, title, edit.text()):
                 edit.setText(d)
         btn.clicked.connect(pick)
         row = QHBoxLayout()
@@ -100,7 +105,7 @@ class BackupPage(QWidget):
         self.progress.run(worker, on_done,
                           disable=(self.refresh_btn, self.device, self.media, self.dest,
                                    self.dest_btn, self.use_compare, self.compare,
-                                   self.compare_btn, self.start_btn),
+                                   self.compare_btn, self.start_btn, self.jpg),
                           on_finished=self._update_buttons)
 
     def _refresh(self):
@@ -135,13 +140,21 @@ class BackupPage(QWidget):
             return
         self.report.clear()
         exts = bk.MEDIA_TYPES[self.media.currentIndex()][1]
-        self._run(Worker(bk.backup, self.device.currentData(), dest, compare, exts), self._on_done)
+        self._run(Worker(bk.backup, self.device.currentData(), dest, compare, exts,
+                         jpg=self.jpg.isChecked(), remove=_trash), self._on_done)
 
     def _on_done(self, s):
         lines = [f"<b>Sauvegarde depuis {escape(self.device.currentText())}</b> — "
                  f"source : {escape(s['source'])}",
                  f"✔ {s['copied']} fichier(s) copié(s)",
                  f"↷ {s['skipped']} déjà sauvegardé(s), ignoré(s)"]
+        if s['converted']:
+            lines.append(f"✔ {s['converted']} image(s) convertie(s) en JPG, originaux à la corbeille")
+        if s['convert_errors']:
+            lines.append(f"✗ {len(s['convert_errors'])} conversion(s) échouée(s) "
+                         "(l'original est gardé) :")
+            lines += [f"&nbsp;&nbsp;• {escape(name)} : {escape(err)}"
+                      for name, err in s['convert_errors'][:10]]
         if s['cancelled']:
             lines.append("⚠ Annulé — le fichier en cours a été abandonné (rien de partiel n'est conservé).")
         if s['conn_lost']:

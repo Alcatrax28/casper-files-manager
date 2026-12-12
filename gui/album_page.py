@@ -4,13 +4,13 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+from PySide6.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QMessageBox,
                                QPushButton, QRadioButton, QSplitter, QVBoxLayout, QWidget)
 
 from core import albums
 from core import faces as fc
 
-from .widgets import CheckTree, ProgressPanel, Worker
+from .widgets import CheckTree, ProgressPanel, Worker, pick_dir
 
 
 class AlbumPage(QWidget):
@@ -32,7 +32,7 @@ class AlbumPage(QWidget):
         lv.addWidget(self.every)
         lv.addWidget(self.any)
 
-        self.photos = CheckTree(["Photo", "Dossier"])
+        self.photos = CheckTree(["Photo", "Dossier"], paths=(0, 1))
         self.photos.itemChanged.connect(self._update_summary)
         self.photos.itemDoubleClicked.connect(
             lambda it, _c: QDesktopServices.openUrl(QUrl.fromLocalFile(str(it.data(0, Qt.UserRole)))))
@@ -109,7 +109,7 @@ class AlbumPage(QWidget):
         self.copy_btn.setEnabled(n > 0 and not self.progress.busy)
 
     def _browse(self):
-        d = QFileDialog.getExistingDirectory(self, "Dossier de l'album", self.dest.text())
+        d = pick_dir(self, "Dossier de l'album", self.dest.text())
         if d:
             self.dest.setText(d)
 

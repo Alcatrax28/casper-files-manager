@@ -1,12 +1,39 @@
 """Briques partagées : tâche de fond annulable, panneau de progression animé, liste à cocher."""
 
+import os
 import threading
+from pathlib import Path
 
-from PySide6.QtCore import QThread, Qt, QTimer, Signal
-from PySide6.QtGui import QFont
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMessageBox, QProgressBar,
+from PySide6.QtCore import QSettings, QThread, Qt, QTimer, Signal
+from PySide6.QtGui import QFont, QFontDatabase
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QMessageBox, QProgressBar,
                                QPushButton, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
+
+CONFIG_FILE = (Path(os.environ.get('XDG_CONFIG_HOME', Path.home() / '.config'))
+               / 'casper-pictures-saver' / 'settings.ini')
+
+
+def settings():
+    """Préférences de l'utilisateur (fichier INI dans ~/.config)."""
+    return QSettings(str(CONFIG_FILE), QSettings.IniFormat)
+
+
+def work_dir():
+    """Dossier de travail par défaut (menu Préférences), '' s'il n'est pas choisi ou n'existe plus."""
+    d = settings().value('work_dir', '') or ''
+    return d if d and Path(d).is_dir() else ''
+
+
+def pick_dir(parent, title, current=''):
+    """Choix d'un dossier : la fenêtre s'ouvre dans le dossier de travail, sinon sur current."""
+    return QFileDialog.getExistingDirectory(parent, title, work_dir() or current)
+
+
+def mono():
+    """Police à chasse fixe choisie dans le système : noms de fichiers lisibles et alignés."""
+    return QFontDatabase.systemFont(QFontDatabase.FixedFont)
+
 
 _CAT = [
     " /\\_/\\ \n( ^.^ )~ ",
@@ -56,6 +83,7 @@ class ProgressPanel(QWidget):
         self.bar = QProgressBar()
         self.file = QLabel()
         self.file.setStyleSheet("color: palette(placeholder-text)")
+        self.file.setFont(mono())
         self.cancel_btn = QPushButton("Annuler")
         self.cancel_btn.clicked.connect(self._on_cancel)
 
@@ -127,18 +155,24 @@ class ProgressPanel(QWidget):
 
 
 class CheckTree(QTreeWidget):
-    """Liste plate à cases à cocher ; chaque ligne porte une donnée (Qt.UserRole)."""
+    """
+    Liste plate à cases à cocher ; chaque ligne porte une donnée (Qt.UserRole).
+    Les colonnes paths (noms de fichiers, dossiers) s'affichent en police à chasse fixe.
+    """
 
-    def __init__(self, headers):
+    def __init__(self, headers, paths=()):
         super().__init__()
         self.setRootIsDecorated(False)
         self.setHeaderLabels(headers)
+        self.paths, self.mono = paths, mono()
 
     def add(self, texts, data):
         it = QTreeWidgetItem(texts)
         it.setData(0, Qt.UserRole, data)
         it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
         it.setCheckState(0, Qt.Checked)
+        for c in self.paths:
+            it.setFont(c, self.mono)
         self.addTopLevelItem(it)
         return it
 

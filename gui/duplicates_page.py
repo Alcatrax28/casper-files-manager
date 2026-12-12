@@ -4,14 +4,14 @@ from pathlib import Path
 
 from PySide6.QtCore import QFile, QSize, Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QFont, QImageReader, QPixmap
-from PySide6.QtWidgets import (QCheckBox, QFileDialog, QHBoxLayout, QHeaderView,
+from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QHeaderView,
                                QLabel, QLineEdit, QMessageBox, QPushButton,
                                QSplitter, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
 from core import duplicates as dup
 
-from .widgets import ProgressPanel, Worker
+from .widgets import ProgressPanel, Worker, mono, pick_dir
 
 PATH = Qt.UserRole
 
@@ -51,6 +51,7 @@ class DuplicatesPage(QWidget):
         # ── Liste des groupes ──
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Fichier", "Taille", "Modifié le", "Écart", "Dossier"])
+        self.mono = mono()
         self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
         self.tree.header().setStretchLastSection(False)
         self.tree.itemChanged.connect(self._update_summary)
@@ -107,7 +108,7 @@ class DuplicatesPage(QWidget):
     # ── Analyse ──────────────────────────────────────────────────────────────
 
     def _browse(self):
-        d = QFileDialog.getExistingDirectory(self, "Dossier à analyser", self.folder.text())
+        d = pick_dir(self, "Dossier à analyser", self.folder.text())
         if d:
             self.folder.setText(d)
 
@@ -155,6 +156,8 @@ class DuplicatesPage(QWidget):
                 it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
                 it.setCheckState(0, Qt.Unchecked)
                 it.setTextAlignment(1, Qt.AlignRight | Qt.AlignVCenter)
+                for c in (0, 4):                  # fichier, dossier
+                    it.setFont(c, self.mono)
                 head.addChild(it)
             head.setFirstColumnSpanned(True)
         self.tree.expandAll()

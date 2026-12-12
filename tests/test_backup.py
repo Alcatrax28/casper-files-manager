@@ -77,6 +77,21 @@ class BackupTest(unittest.TestCase):
         self.assertEqual((s['copied'], s['skipped']), (0, 3))
         self.assertEqual(self.names(), ["IMG_1.jpg", "IMG_2.jpg", "VID_1.mp4"])   # aucun _1
 
+    def test_to_jpg_converts_new_images_and_never_redownloads_them(self):
+        import io
+        from PIL import Image
+        buf = io.BytesIO()
+        Image.new('RGB', (40, 30), (200, 50, 50)).save(buf, 'PNG')
+        (self.src / "Screenshot_1.png").write_bytes(buf.getvalue())
+        trashed = []
+        s = bk.transfer(self.src, self.dest, bk.index(self.dest, EXTS), EXTS)
+        r = bk.to_jpg(self.dest, s['new'], remove=lambda p: trashed.append(p.name) or p.unlink())
+        self.assertEqual((r['converted'], r['convert_errors']), (1, []))
+        self.assertEqual(trashed, ["Screenshot_1.png"])                # seul le non-JPG part
+        self.assertEqual(self.names(), ["IMG_1.jpg", "IMG_2.jpg", "Screenshot_1.jpg", "VID_1.mp4"])
+        s = bk.transfer(self.src, self.dest, bk.index(self.dest, EXTS), EXTS)
+        self.assertEqual((s['copied'], s['skipped']), (0, 4))          # le PNG n'est pas repris
+
     def test_progress_counts_bytes(self):
         seen = []
         bk.transfer(self.src, self.dest, set(), EXTS,

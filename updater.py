@@ -1,8 +1,9 @@
 """
 Vérification de mise à jour — dernière release GitHub.
 
-- Requête à l'API GitHub (`/releases/latest`), en thread daemon : ne bloque
-  jamais le démarrage de l'application.
+- Requête à l'API GitHub (`/releases`), en tâche de fond : ne bloque jamais
+  le démarrage de l'application. Les notes de toutes les versions plus
+  récentes que la version courante sont gardées pour la fenêtre de mise à jour.
 - Résultat mis en cache (~/.cache/casper-pictures-saver/update_check.json)
   et réutilisé pendant 24h pour éviter une requête réseau à chaque lancement.
 - Échec silencieux (pas de réseau, timeout, rate-limit GitHub…) : l'appli
@@ -32,6 +33,7 @@ from version import __version__
 
 REPO         = "Alcatrax28/casper-pictures-saver"
 API_URL      = f"https://api.github.com/repos/{REPO}/releases/latest"
+LIST_URL     = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
 RELEASES_URL = f"https://github.com/{REPO}/releases/latest"
 
 _CACHE_TTL = 24 * 3600   # délai minimal entre deux requêtes réseau
@@ -71,10 +73,13 @@ def _save_cache(data):
         pass
 
 
-def _fetch_latest_tag():
-    """Interroge l'API GitHub. Retourne le tag (str) ou None en cas d'échec."""
+def _fetch_latest():
+    """
+    Interroge l'API GitHub. Retourne (tag de la dernière release, notes des
+    versions plus récentes que la courante, en Markdown) ou None en cas d'échec.
+    """
     req = urllib.request.Request(
-        API_URL,
+        LIST_URL,
         headers={
             'Accept': 'application/vnd.github+json',
             'User-Agent': f'casper-pictures-saver/{__version__}',
@@ -82,10 +87,43 @@ def _fetch_latest_tag():
     )
     try:
         with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
-            data = json.loads(resp.read().decode('utf-8'))
-        return data.get('tag_name')
+            releases = json.loads(resp.read().decode('utf-8'))
     except Exception:
         return None
+    releases = sorted((r for r in releases if isinstance(r, dict) and r.get('tag_name')
+                       and not r.get('draft') and not r.get('prerelease')),
+                      key=lambda r: _parse_version(r['tag_name']), reverse=True)
+    if not releases:
+        return None
+    notes = "\n\n".join(
+        f"# {r.get('name') or r['tag_name']}\n\n" + "\n".join(
+            line for line in (r.get('body') or '').splitlines()
+            if 'Generated with [Claude Code]' not in line)
+        for r in releases if is_newer(r['tag_name']))
+    return releases[0]['tag_name'], notes
+
+
+def _fetch_and_cache():
+    found = _fetch_latest()
+    if found is not None:
+        _save_cache({'checked_at': time.time(), 'latest': found[0], 'notes': found[1]})
+    return found
+
+
+def notes():
+    """Notes (Markdown) des versions plus récentes, de la dernière vérification."""
+    return _load_cache().get('notes', '')
+
+
+def check_now():
+    """
+    Vérification demandée par l'utilisateur, toujours en ligne.
+    Retourne (GitHub joint ?, tag plus récent ou None).
+    """
+    found = _fetch_and_cache()
+    if found is None:
+        return False, None
+    return True, found[0] if is_newer(found[0]) else None
 
 
 def check(force=False):
@@ -102,11 +140,8 @@ def check(force=False):
     if not force and now - cache.get('checked_at', 0) < _CACHE_TTL:
         latest = cache.get('latest')
     else:
-        latest = _fetch_latest_tag()
-        if latest is not None:
-            _save_cache({'checked_at': now, 'latest': latest})
-        else:
-            latest = cache.get('latest')   # dernier résultat connu, si disponible
+        found = _fetch_and_cache()
+        latest = found[0] if found else cache.get('latest')   # sinon dernier résultat connu
 
     return latest if latest and is_newer(latest) else None
 

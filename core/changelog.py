@@ -1,6 +1,10 @@
 """Historique des versions : (version, "date  —  titre", lignes)."""
 
 ENTRIES = [
+    ("v2.6.1", "2026-12-12  —  F8 : DCIM par défaut", [
+        "[F8]  Envoyer au téléphone",
+        "      Dossier d'arrivée par défaut : DCIM (lu par la galerie).",
+    ]),
     ("v2.6.0", "2026-12-12  —  Envoyer au téléphone", [
         "[F8]  Envoyer au téléphone (nouveau)",
         "      L'inverse de F1 : photos et vidéos du PC copiées sur le",

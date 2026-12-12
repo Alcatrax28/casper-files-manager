@@ -65,7 +65,7 @@ class PushPage(QWidget):
         split.setStretchFactor(1, 2)
 
         # ── Destination ──
-        self.target = QLineEdit("Pictures/Casper")
+        self.target = QLineEdit("DCIM")   # dossier lu par la galerie
         self.send_btn = QPushButton("Envoyer", clicked=self._send)
         dest = QHBoxLayout()
         dest.addWidget(QLabel("Dossier sur le téléphone :"))

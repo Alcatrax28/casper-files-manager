@@ -93,7 +93,7 @@ Tout se passe sur votre ordinateur : aucune photo ni aucun visage n'est envoyé 
 
 - L'inverse de F1 : photos et vidéos du PC copiées sur le téléphone via KDE Connect (module « Accès aux fichiers »)
 - **Ajouter un dossier…** autant de fois que voulu ; les fichiers de tous les dossiers sont listés, **Tout sélectionner** coche ou décoche tout
-- Dossier d'arrivée sur le téléphone au choix (`Pictures/Casper` par défaut) ; un fichier de même nom et même taille déjà présent est ignoré, relancer ne crée pas de doublons
+- Dossier d'arrivée sur le téléphone au choix (`DCIM` par défaut, là où la galerie cherche les photos) ; un fichier de même nom et même taille déjà présent est ignoré, relancer ne crée pas de doublons
 
 ## Installation
 

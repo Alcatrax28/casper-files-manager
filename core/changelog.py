@@ -1,9 +1,13 @@
 """Historique des versions : (version, "date  —  titre", lignes)."""
 
 ENTRIES = [
-    ("v2.6.1", "2026-12-12  —  F8 : DCIM par défaut", [
+    ("v2.6.1", "2026-12-12  —  emplacements par défaut", [
         "[F8]  Envoyer au téléphone",
         "      Dossier d'arrivée par défaut : DCIM (lu par la galerie).",
+        "[Préférences]  Emplacements par défaut",
+        "      En plus du dossier de travail : destination du",
+        "      téléchargement (F1), des sauvegardes triées (F5) et",
+        "      dossier d'envoi sur le téléphone (F8, DCIM par défaut).",
     ]),
     ("v2.6.0", "2026-12-12  —  Envoyer au téléphone", [
         "[F8]  Envoyer au téléphone (nouveau)",

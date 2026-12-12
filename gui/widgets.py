@@ -25,6 +25,11 @@ def work_dir():
     return d if d and Path(d).is_dir() else ''
 
 
+def default(key, fallback=''):
+    """Emplacement par défaut choisi dans Préférences (download_dir, sort_dir, push_dir)."""
+    return settings().value(key, '') or fallback
+
+
 def pick_dir(parent, title, current=''):
     """Choix d'un dossier : la fenêtre s'ouvre dans le dossier de travail, sinon sur current."""
     return QFileDialog.getExistingDirectory(parent, title, work_dir() or current)

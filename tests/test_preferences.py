@@ -46,6 +46,25 @@ class WorkDirTest(unittest.TestCase):
         self.root.joinpath("disparu").rmdir()
         self.assertEqual(widgets.work_dir(), "")                       # dossier supprimé : ignoré
 
+    def test_default_locations_fill_pages(self):
+        win = MainWindow()
+        self.assertEqual(win.push_page.target.text(), "DCIM")          # rien de choisi
+
+        def fill(d):
+            edits = d.findChildren(QLineEdit)
+            for e, v in zip(edits, ["", str(self.root / "tel"), str(self.root / "tri"), "DCIM/Casper"]):
+                e.setText(v)
+            return QDialog.Accepted
+        with mock.patch.object(QDialog, 'exec', fill):
+            win.edit_preferences()
+        self.assertEqual(win.backup_page.dest.text(), str(self.root / "tel"))
+        self.assertEqual(win.sort_page.dst_videos[0].text(), str(self.root / "tri"))
+        self.assertEqual(win.push_page.target.text(), "DCIM/Casper")
+        win2 = MainWindow()                                             # au prochain lancement
+        self.assertEqual((win2.backup_page.dest.text(), win2.sort_page.dst_photos[0].text(),
+                          win2.push_page.target.text()),
+                         (str(self.root / "tel"), str(self.root / "tri"), "DCIM/Casper"))
+
 
 if __name__ == '__main__':
     unittest.main()

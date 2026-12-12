@@ -4,7 +4,7 @@ Application de bureau (Qt / PySide6) pour sauvegarder, trier et gérer ses photo
 
 ## Fonctionnalités
 
-Chaque module est une page de la fenêtre, accessible à la souris ou par sa touche. L'historique des versions est dans le menu **Aide → Changelog**. **Préférences → Dossier de travail par défaut…** : toutes les fenêtres de choix de dossier (Parcourir…) s'ouvrent dans ce dossier (réglage gardé dans `~/.config/casper-pictures-saver/settings.ini`).
+Chaque module est une page de la fenêtre, accessible à la souris ou par sa touche. L'historique des versions est dans le menu **Aide → Changelog**. **Préférences → Emplacements par défaut…** : dossier de travail (toutes les fenêtres Parcourir… s'y ouvrent), destination du téléchargement (F1), des sauvegardes triées (F5) et dossier d'envoi sur le téléphone (F8, `DCIM` par défaut) (réglages gardés dans `~/.config/casper-pictures-saver/settings.ini`).
 
 | Touche | Module | Description |
 |--------|--------|-------------|

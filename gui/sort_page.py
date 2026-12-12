@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QButtonGroup, QFormLayout, QHBoxLayout,
 
 from core import sort as st
 
-from .widgets import CheckTree, ProgressPanel, Worker, pick_dir
+from .widgets import CheckTree, ProgressPanel, Worker, default, pick_dir
 
 ORANGE = QBrush(QColor(210, 120, 0))
 
@@ -26,8 +26,8 @@ class SortPage(QWidget):
         # ── Dossiers ──
         pictures = Path.home() / 'Images'
         self.src = self._folder_row("Dossier à trier", str(pictures))
-        self.dst_photos = self._folder_row("Destination des photos", "")
-        self.dst_videos = self._folder_row("Destination des vidéos", "")
+        self.dst_photos = self._folder_row("Destination des photos", default('sort_dir'))
+        self.dst_videos = self._folder_row("Destination des vidéos", default('sort_dir'))
         form = QFormLayout()
         for label, (edit, row) in (("Source :", self.src), ("Photos → :", self.dst_photos),
                                    ("Vidéos → :", self.dst_videos)):

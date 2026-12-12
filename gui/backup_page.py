@@ -11,7 +11,7 @@ from core import kdeconnect
 from core import backup as bk
 
 from .duplicates_page import _trash
-from .widgets import ProgressPanel, Worker, pick_dir
+from .widgets import ProgressPanel, Worker, default, pick_dir
 
 
 class BackupPage(QWidget):
@@ -35,7 +35,8 @@ class BackupPage(QWidget):
         self.media.addItems([m[0] for m in bk.MEDIA_TYPES])
 
         # ── Dossiers ──
-        self.dest, dest_row, self.dest_btn = self._folder_row(str(Path.home() / 'Images' / 'Téléphone'),
+        self.dest, dest_row, self.dest_btn = self._folder_row(
+            default('download_dir', str(Path.home() / 'Images' / 'Téléphone')),
                                                "Dossier de destination sur le PC")
         self.use_compare = QCheckBox("Ignorer aussi ce qui est déjà dans :")
         self.compare, cmp_row, self.compare_btn = self._folder_row(str(Path.home() / 'Images'),

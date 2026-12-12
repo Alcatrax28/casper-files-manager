@@ -23,7 +23,7 @@ from .push_page import PushPage
 from .rename_page import RenamePage
 from .sort_page import SortPage
 from .update_banner import UpdateBanner
-from .widgets import settings, work_dir
+from .widgets import default, settings, work_dir
 
 # PyInstaller extrait les données dans sys._MEIPASS
 _ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
@@ -35,19 +35,20 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"{APP_NAME} — v{__version__}")
         self.resize(1100, 720)
 
+        self.backup_page, self.sort_page, self.push_page = BackupPage(), SortPage(), PushPage()
         pages = [
-            ("F1", "Télécharger", BackupPage()),
+            ("F1", "Télécharger", self.backup_page),
             ("F2", "Doublons", DuplicatesPage()),
             ("F3", "Convertir", ConvertPage()),
             ("F4", "Renommer", RenamePage()),
-            ("F5", "Trier", SortPage()),
+            ("F5", "Trier", self.sort_page),
             ("F6", "Visages et animaux", FacesPage()),
             ("F7", "Albums", AlbumPage()),
-            ("F8", "Envoyer au téléphone", PushPage()),
+            ("F8", "Envoyer au téléphone", self.push_page),
         ]
 
         prefs_menu = self.menuBar().addMenu("&Préférences")
-        prefs_menu.addAction("&Dossier de travail par défaut…", self.edit_preferences)
+        prefs_menu.addAction("&Emplacements par défaut…", self.edit_preferences)
         help_menu = self.menuBar().addMenu("&Aide")
         help_menu.addAction("&Changelog", self.show_changelog)
         help_menu.addAction("&Vérifier les mises à jour", lambda: self.banner.check(manual=True))
@@ -83,33 +84,55 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
     def edit_preferences(self):
-        """Dossier de travail : là où s'ouvrent toutes les fenêtres de choix de dossier."""
+        """Dossier de travail (fenêtres Parcourir…) et emplacements par défaut de F1, F5 et F8."""
         dlg = QDialog(self)
         dlg.setWindowTitle("Préférences")
-        dlg.resize(600, 0)
-        edit = QLineEdit(work_dir())
-        edit.setPlaceholderText("Aucun : chaque fenêtre s'ouvre sur le dossier du champ")
-        browse = QPushButton("Parcourir…", clicked=lambda: edit.setText(
-            QFileDialog.getExistingDirectory(dlg, "Dossier de travail", edit.text()) or edit.text()))
-        clear = QPushButton("Effacer", clicked=edit.clear)
-        row = QHBoxLayout()
-        row.addWidget(edit, 1)
-        row.addWidget(browse)
-        row.addWidget(clear)
+        dlg.resize(650, 0)
+        lay = QVBoxLayout(dlg)
+        rows = {}
+        for key, title, hint, value, on_phone in (
+                ('work_dir', "Dossier de travail",
+                 "Les fenêtres de choix de dossier (Parcourir…) s'ouvrent ici.", work_dir(), False),
+                ('download_dir', "Téléchargement (F1)", "Destination sur le PC.",
+                 default('download_dir'), False),
+                ('sort_dir', "Sauvegardes (F5 Trier)", "Destination des photos et des vidéos.",
+                 default('sort_dir'), False),
+                ('push_dir', "Envoi au téléphone (F8)",
+                 "Dossier sur le téléphone, relatif à son stockage (DCIM si vide).",
+                 default('push_dir'), True)):
+            edit = QLineEdit(value)
+            edit.setPlaceholderText("Aucun : valeur d'origine du module")
+            row = QHBoxLayout()
+            row.addWidget(edit, 1)
+            if not on_phone:
+                row.addWidget(QPushButton("Parcourir…", clicked=lambda _=False, e=edit, t=title: e.setText(
+                    QFileDialog.getExistingDirectory(dlg, t, e.text()) or e.text())))
+            row.addWidget(QPushButton("Effacer", clicked=edit.clear))
+            lay.addWidget(QLabel(f"<b>{title}</b><br>{hint}"))
+            lay.addLayout(row)
+            rows[key] = edit
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel,
                                    accepted=dlg.accept, rejected=dlg.reject)
-        lay = QVBoxLayout(dlg)
-        lay.addWidget(QLabel("<b>Dossier de travail par défaut</b><br>Les fenêtres de choix de "
-                             "dossier (Parcourir…) s'ouvrent dans ce dossier."))
-        lay.addLayout(row)
         lay.addWidget(buttons)
         if dlg.exec() != QDialog.Accepted:
             return
-        d = edit.text().strip()
-        if d and not Path(d).expanduser().is_dir():
-            QMessageBox.warning(self, "Préférences", f"« {d} » n'est pas un dossier.")
+        values = {k: e.text().strip() for k, e in rows.items()}
+        for k in ('work_dir', 'download_dir', 'sort_dir'):
+            if values[k]:
+                values[k] = str(Path(values[k]).expanduser())
+        bad = values['work_dir'] and not Path(values['work_dir']).is_dir()
+        if bad:
+            QMessageBox.warning(self, "Préférences", f"« {values['work_dir']} » n'est pas un dossier.")
             return
-        settings().setValue('work_dir', str(Path(d).expanduser()) if d else '')
+        for k, v in values.items():
+            settings().setValue(k, v)
+        # Pages déjà ouvertes : les champs prennent tout de suite les nouveaux emplacements
+        if values['download_dir']:
+            self.backup_page.dest.setText(values['download_dir'])
+        if values['sort_dir']:
+            self.sort_page.dst_photos[0].setText(values['sort_dir'])
+            self.sort_page.dst_videos[0].setText(values['sort_dir'])
+        self.push_page.target.setText(values['push_dir'] or 'DCIM')
 
     def show_changelog(self):
         dlg = QDialog(self)

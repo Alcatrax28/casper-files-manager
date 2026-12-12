@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineE
 from core import backup as bk
 from core import kdeconnect, push
 
-from .widgets import CheckTree, ProgressPanel, Worker, mono, pick_dir
+from .widgets import CheckTree, ProgressPanel, Worker, default, mono, pick_dir
 
 MEDIA = bk.PHOTO_EXT | bk.VIDEO_EXT
 
@@ -65,7 +65,7 @@ class PushPage(QWidget):
         split.setStretchFactor(1, 2)
 
         # ── Destination ──
-        self.target = QLineEdit("DCIM")   # dossier lu par la galerie
+        self.target = QLineEdit(default('push_dir', 'DCIM'))   # DCIM : lu par la galerie
         self.send_btn = QPushButton("Envoyer", clicked=self._send)
         dest = QHBoxLayout()
         dest.addWidget(QLabel("Dossier sur le téléphone :"))

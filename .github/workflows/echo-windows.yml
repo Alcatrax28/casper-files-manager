@@ -1,0 +1,44 @@
+# Echo pour Windows : compilé ici (PyInstaller ne compile pas de .exe depuis Linux).
+# Le .exe est récupéré dans les artefacts, signé sur le PC du mainteneur, puis joint à la release.
+name: Echo Windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Dépendances
+        run: pip install "PySide6-Essentials>=6.5" "Pillow>=10.0" "pillow-heif>=0.16" pyinstaller
+      - name: Tests du renommage
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m unittest tests.test_rename tests.test_gui_rename -v
+      - name: Tests de la signature (ssh-keygen de Windows)
+        continue-on-error: true
+        run: |
+          ssh -V
+          python -m unittest tests.test_signature -v
+      - name: Compilation
+        run: pyinstaller echo-renaming-utility.spec --clean --noconfirm
+      - name: Démarrage du .exe
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $p = Start-Process dist\echo-renaming-utility.exe -PassThru
+          Start-Sleep 15
+          if ($p.HasExited) { throw "Echo s'est arrêté (code $($p.ExitCode))" }
+          Stop-Process $p
+          Get-Item dist\echo-renaming-utility.exe | Format-List Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: echo-renaming-utility-windows
+          path: dist/echo-renaming-utility.exe

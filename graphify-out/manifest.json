@@ -174,9 +174,9 @@
     "semantic_hash": "e0afa84791a791e8851ebe994e7b6cde"
   },
   "updater.py": {
-    "mtime": 1797181605.8225381,
-    "seen": 1797182220.7063444,
-    "ast_hash": "b6094598d5ef0c6bda5dcc6dd80ce8a7",
+    "mtime": 1797195523.27365,
+    "seen": 1797195564.8308125,
+    "ast_hash": "9b4b45a92acf530c07ac52b7f5edda15",
     "semantic_hash": ""
   },
   "version.py": {
@@ -186,9 +186,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797182487.464579,
-    "seen": 1797183042.149988,
-    "ast_hash": "94a1bbedd9742f8360b31fed8e227091",
+    "mtime": 1797194266.6503818,
+    "seen": 1797195564.8308148,
+    "ast_hash": "c7be072b032d1ba736252a3e982f808d",
     "semantic_hash": ""
   },
   "requirements.txt": {
@@ -246,9 +246,9 @@
     "semantic_hash": ""
   },
   "tests/test_signature.py": {
-    "mtime": 1797099140.7739258,
-    "seen": 1797099363.808154,
-    "ast_hash": "6b23571ad312d9ac9c7c2bb53c9ee8c5",
+    "mtime": 1797195544.9001868,
+    "seen": 1797195564.83081,
+    "ast_hash": "3d5f4e21ca0d79ea1abd9ec24536eabe",
     "semantic_hash": ""
   },
   "core/push.py": {
@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "echo.py": {
-    "mtime": 1797182851.770972,
-    "seen": 1797183042.1499467,
-    "ast_hash": "30bea44d0bdff6edad3652e8c215aa0d",
+    "mtime": 1797195528.8356874,
+    "seen": 1797195564.8307786,
+    "ast_hash": "db97bcd57c1c031a86028a24b1f7e076",
     "semantic_hash": ""
   },
   "gtk_prune.py": {
@@ -291,6 +291,12 @@
     "mtime": 1797182840.4119546,
     "seen": 1797183042.1499906,
     "ast_hash": "dc3c8055dffd2b521770018a5311ea21",
+    "semantic_hash": ""
+  },
+  ".github/workflows/echo-windows.yml": {
+    "mtime": 1797195544.9038994,
+    "seen": 1797195564.8307562,
+    "ast_hash": "6eb17b8ec545b4504b0f91aeebd9f9d5",
     "semantic_hash": ""
   }
 }

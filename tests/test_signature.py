@@ -59,6 +59,11 @@ class SignatureTest(unittest.TestCase):
     def test_binary_signed_by_maintainer_installed(self):
         self.assertEqual(self.install(self.release(b'nouvelle', self.key)), ('v9.9.9', b'nouvelle'))
 
+    def test_windows_running_exe_renamed_then_replaced(self):
+        with mock.patch.object(sys, 'platform', 'win32'):
+            self.assertEqual(self.install(self.release(b'nouvelle', self.key)), ('v9.9.9', b'nouvelle'))
+        self.assertEqual((self.root / 'installed.old').read_bytes(), b'ancienne version')
+
     def test_binary_signed_by_someone_else_refused(self):
         msg, content = self.install(self.release(b'piegee', self.thief))   # compte GitHub volé
         self.assertIn("Signature invalide", msg)

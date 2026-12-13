@@ -299,7 +299,17 @@ def install_binary(progress=None):
             raise UpdateError("Empreinte SHA-256 invalide — fichier corrompu.")
         verify_signature(tmp, _download(sig_url))
         os.chmod(tmp, 0o755)
-        os.replace(tmp, exe)
+        if sys.platform == 'win32':   # un .exe lancé ne peut pas être remplacé, mais renommé
+            old = old_exe()
+            _unlink(old)
+            os.replace(exe, old)
+            try:
+                os.replace(tmp, exe)
+            except OSError:
+                os.replace(old, exe)   # l'exécutable en place revient
+                raise
+        else:
+            os.replace(tmp, exe)
         _save_cache({})   # force une nouvelle vérification au redémarrage
     except UpdateError:
         _unlink(tmp)
@@ -346,14 +356,25 @@ def install_git(tag=None):
     return r.stdout.strip()
 
 
+def old_exe():
+    """Windows : l'ancien .exe, renommé à l'installation, supprimé au lancement suivant."""
+    exe = Path(sys.executable).resolve()
+    return exe.with_name(exe.name + '.old')
+
+
 def restart():
     """Remplace le processus courant par la version fraîchement installée."""
+    args = [sys.executable, *sys.argv[1:]]
     if getattr(sys, 'frozen', False):
         # Le binaire onefile doit ré-extraire son archive (la nouvelle) au
         # lieu de réutiliser celle du processus courant.
         os.environ['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
-        os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
-    os.execv(sys.executable, [sys.executable, *sys.argv])
+    else:
+        args = [sys.executable, *sys.argv]
+    if sys.platform == 'win32':   # execv de Windows ne protège pas les espaces des chemins
+        subprocess.Popen(args)
+        sys.exit(0)
+    os.execv(sys.executable, args)
 
 
 def _unlink(path):

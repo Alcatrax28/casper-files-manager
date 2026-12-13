@@ -68,7 +68,7 @@ Tout se fait dans la page : arborescence des dossiers à gauche, fichiers et **n
 
 ### Echo - renaming utility
 
-F4 existe aussi en programme à part, **Echo - renaming utility** (binaire `echo-renaming-utility`, ~85 Mo au lieu de ~240 : sans la reconnaissance des visages). Même code que F4 — une correction profite aux deux — avec ses propres préférences (`~/.config/echo-renaming-utility/`). Depuis les sources : `venv/bin/python echo.py` ; compilation : `venv/bin/pyinstaller echo-renaming-utility.spec --clean`. Pas de mise à jour automatique.
+F4 existe aussi en programme à part, **Echo - renaming utility** (binaire `echo-renaming-utility`, ~85 Mo au lieu de ~240 : sans la reconnaissance des visages). Même code que F4 — une correction profite aux deux — avec ses propres préférences (`~/.config/echo-renaming-utility/`). Depuis les sources : `venv/bin/python echo.py` ; compilation : `venv/bin/pyinstaller echo-renaming-utility.spec --clean`. Mise à jour comme Casper (menu Aide, F9), signée, depuis les mêmes releases.
 
 ### F5 — Tri par date
 
@@ -142,16 +142,20 @@ venv/bin/pyinstaller casper-files-manager.spec --clean
 La clé privée `~/.ssh/casper-release` (protégée par une phrase de passe) ne quitte jamais le PC ; sa clé publique est `updater.PUBLIC_KEY`. Le binaire et le tag doivent être signés, sinon les versions installées refusent la mise à jour :
 
 ```bash
-ssh-keygen -Y sign -f ~/.ssh/casper-release -n casper-pictures-saver dist/casper-files-manager
+venv/bin/pyinstaller echo-renaming-utility.spec --clean --noconfirm --workpath build/echo
+ssh-keygen -Y sign -f ~/.ssh/casper-release -n casper-pictures-saver dist/casper-files-manager dist/echo-renaming-utility
 git -c gpg.format=ssh -c user.signingkey=~/.ssh/casper-release tag -s vX.Y.Z -m "vX.Y.Z"
 git push origin vX.Y.Z
 cp dist/casper-files-manager dist/casper-pictures-saver
 cp dist/casper-files-manager.sig dist/casper-pictures-saver.sig
 gh release create vX.Y.Z dist/casper-files-manager dist/casper-files-manager.sig \
-    dist/casper-pictures-saver dist/casper-pictures-saver.sig --notes-file notes.md --latest
+    dist/casper-pictures-saver dist/casper-pictures-saver.sig \
+    dist/echo-renaming-utility dist/echo-renaming-utility.sig --notes-file notes.md --latest
 ```
 
 L'identifiant de signature reste `casper-pictures-saver` (ancien nom du programme, jusqu'à la v2.6.1) : les versions installées le vérifient. Pour la même raison, le binaire est aussi joint sous son ancien nom : une version antérieure à la v2.7.0 ne cherche que celui-là.
+
+Echo se met à jour depuis les mêmes releases (même version que Casper) : chaque release doit aussi contenir `echo-renaming-utility` et sa `.sig`, sinon Echo signale « Aucun binaire » à l'installation.
 
 ### Tests
 

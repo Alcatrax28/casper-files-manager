@@ -74,7 +74,7 @@ class RenamePageTest(unittest.TestCase):
                 mock.patch.object(QMessageBox, 'information'):
             pg._apply()
             _wait(pg.worker)
-        self.assertEqual(sorted(str(p.relative_to(self.lib)) for p in self.lib.rglob('*.jpg')),
+        self.assertEqual(sorted(p.relative_to(self.lib).as_posix() for p in self.lib.rglob('*.jpg')),
                          ["IMG_a.jpg", "IMG_b.jpg", "sous/IMG_c.jpg"])
         self.assertTrue(rn.has_undo(self.lib))
 

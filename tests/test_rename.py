@@ -23,7 +23,7 @@ class RenameTest(unittest.TestCase):
             (self.d / n).write_text(n)
 
     def names(self):
-        return sorted(str(p.relative_to(self.d)) for p in rn.list_entries(self.d, True))
+        return sorted(p.relative_to(self.d).as_posix() for p in rn.list_entries(self.d, True))
 
     def step(self, kind, **kw):
         return {**rn.new_step(kind), **kw}
@@ -103,7 +103,7 @@ class RenameTest(unittest.TestCase):
 
     def test_filters_and_folders(self):
         self.touch("a.jpg", "b.PNG", "longnom.jpg", ".cache/x.jpg", "sub/c.jpg")
-        names = lambda **kw: [str(p.relative_to(self.d)) for p in rn.list_entries(self.d, **kw)]
+        names = lambda **kw: [p.relative_to(self.d).as_posix() for p in rn.list_entries(self.d, **kw)]
         self.assertEqual(names(mask="*.jpg; *.png"), ["a.jpg", "b.PNG", "longnom.jpg"])
         self.assertEqual(names(name_len=(0, 5)), ["a.jpg", "b.PNG"])
         self.assertEqual(names(regex=r"^l"), ["longnom.jpg"])
@@ -145,10 +145,10 @@ class RenameTest(unittest.TestCase):
         self.touch("a/x.jpg", "a/y.jpg", "b/x.jpg", "b/z.jpg")
         files = rn.list_entries(self.d, True)
         t = self.t(self.step('replace', find="y", repl="x"))            # a/y → a/x (pris)
-        p = {str(f.relative_to(self.d)): (n, c) for f, n, c in rn.plan(files, t)}
+        p = {f.relative_to(self.d).as_posix(): (n, c) for f, n, c in rn.plan(files, t)}
         self.assertEqual(p["a/y.jpg"], ("x_01.jpg", True))
         t = self.t(self.step('replace', find="z", repl="q"))            # b/z → b/q (libre)
-        p = {str(f.relative_to(self.d)): (n, c) for f, n, c in rn.plan(files, t)}
+        p = {f.relative_to(self.d).as_posix(): (n, c) for f, n, c in rn.plan(files, t)}
         self.assertEqual(p["b/z.jpg"], ("q.jpg", False))
 
     def test_numbering_idempotent(self):

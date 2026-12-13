@@ -72,7 +72,7 @@ class SignatureTest(unittest.TestCase):
 
     def test_tampered_binary_refused(self):
         tag, url, size, sha, sig = self.release(b'nouvelle', self.key)
-        Path(url[7:]).write_bytes(b'NOUVELLE')                         # même taille, autre contenu
+        (self.root / 'release' / 'casper-pictures-saver').write_bytes(b'NOUVELLE')                         # même taille, autre contenu
         import hashlib
         msg, content = self.install((tag, url, size, hashlib.sha256(b'NOUVELLE').hexdigest(), sig))
         self.assertIn("Signature invalide", msg)

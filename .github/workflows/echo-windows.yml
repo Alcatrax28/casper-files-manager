@@ -22,7 +22,6 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: python -m unittest tests.test_rename tests.test_gui_rename -v
       - name: Tests de la signature (ssh-keygen de Windows)
-        continue-on-error: true
         run: |
           ssh -V
           python -m unittest tests.test_signature -v

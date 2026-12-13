@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFileDia
                                QMainWindow, QMessageBox, QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
 import updater
-from version import APP_NAME, __version__
+from version import APP_ID, APP_NAME, OLD_ID, __version__
 
 from .album_page import AlbumPage
 from .backup_page import BackupPage
@@ -157,7 +157,26 @@ class MainWindow(QMainWindow):
         event.accept()
 
 
+def migrate_data():
+    """
+    Renommage du programme (v2.7.0) : préférences, base des visages et cache
+    suivent le nouveau nom au premier lancement. Rien n'est écrasé.
+    """
+    home = Path.home()
+    for var, default in (('XDG_CONFIG_HOME', home / '.config'),
+                         ('XDG_DATA_HOME', home / '.local' / 'share'),
+                         ('XDG_CACHE_HOME', home / '.cache')):
+        base = Path(os.environ.get(var) or default)
+        old, new = base / OLD_ID, base / APP_ID
+        if old.is_dir() and not new.exists():
+            try:
+                old.rename(new)
+            except OSError:
+                pass    # autre disque, droits… : l'ancien dossier reste, rien n'est perdu
+
+
 def main():
+    migrate_data()
     # Qt embarqué par PySide6 ne charge pas l'intégration Plasma du système :
     # le portail XDG fournit les fenêtres de dialogue natives (KDE), en français.
     os.environ.setdefault('QT_QPA_PLATFORMTHEME', 'xdgdesktopportal')

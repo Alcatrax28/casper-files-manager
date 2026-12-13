@@ -4,7 +4,7 @@ Vérification de mise à jour — dernière release GitHub.
 - Requête à l'API GitHub (`/releases`), en tâche de fond : ne bloque jamais
   le démarrage de l'application. Les notes de toutes les versions plus
   récentes que la version courante sont gardées pour la fenêtre de mise à jour.
-- Résultat mis en cache (~/.cache/casper-pictures-saver/update_check.json)
+- Résultat mis en cache (~/.cache/casper-files-manager/update_check.json)
   et réutilisé pendant 24h pour éviter une requête réseau à chaque lancement.
 - Échec silencieux (pas de réseau, timeout, rate-limit GitHub…) : l'appli
   continue normalement, simplement sans bannière de mise à jour.
@@ -37,9 +37,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from version import __version__
+from version import APP_ID, OLD_ID, __version__
 
-REPO         = "Alcatrax28/casper-pictures-saver"
+REPO         = f"Alcatrax28/{APP_ID}"
 API_URL      = f"https://api.github.com/repos/{REPO}/releases/latest"
 LIST_URL     = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
 RELEASES_URL = f"https://github.com/{REPO}/releases/latest"
@@ -48,16 +48,17 @@ _CACHE_TTL = 24 * 3600   # délai minimal entre deux requêtes réseau
 _TIMEOUT   = 3           # secondes — court, on est dans un thread de fond
 _DL_TIMEOUT = 30         # secondes sans données avant abandon du téléchargement
 _DL_CHUNK   = 256 * 1024
-ASSET_NAME  = 'casper-pictures-saver'   # nom du binaire attaché aux releases
+ASSET_NAME  = APP_ID   # nom du binaire attaché aux releases
 SOURCE_DIR  = Path(__file__).resolve().parent
 SIG_SUFFIX  = '.sig'
-SIGNER      = 'casper-pictures-saver'
+# Identifiant de signature : inchangé au renommage, les versions installées le vérifient
+SIGNER      = OLD_ID
 # Clé publique des releases ; la clé privée reste sur le PC du mainteneur.
 PUBLIC_KEY  = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDR1wiTMDh/J9FK+oDxxInCVn5jZGaEnLv8v8thAJLhK"
 
 _CACHE_FILE = (
     Path(os.environ.get('XDG_CACHE_HOME', Path.home() / '.cache'))
-    / 'casper-pictures-saver' / 'update_check.json'
+    / APP_ID / 'update_check.json'
 )
 
 
@@ -94,7 +95,7 @@ def _fetch_latest():
         LIST_URL,
         headers={
             'Accept': 'application/vnd.github+json',
-            'User-Agent': f'casper-pictures-saver/{__version__}',
+            'User-Agent': f'{APP_ID}/{__version__}',
         },
     )
     try:
@@ -236,7 +237,7 @@ def verify_signature(path, signature):
 
 
 def _download(url, limit=64 * 1024):
-    req = urllib.request.Request(url, headers={'User-Agent': f'casper-pictures-saver/{__version__}'})
+    req = urllib.request.Request(url, headers={'User-Agent': f'{APP_ID}/{__version__}'})
     with urllib.request.urlopen(req, timeout=_DL_TIMEOUT) as resp:
         return resp.read(limit)
 
@@ -247,7 +248,7 @@ def _fetch_release():
         API_URL,
         headers={
             'Accept': 'application/vnd.github+json',
-            'User-Agent': f'casper-pictures-saver/{__version__}',
+            'User-Agent': f'{APP_ID}/{__version__}',
         },
     )
     try:
@@ -283,7 +284,7 @@ def install_binary(progress=None):
     got = 0
     try:
         req = urllib.request.Request(
-            url, headers={'User-Agent': f'casper-pictures-saver/{__version__}'})
+            url, headers={'User-Agent': f'{APP_ID}/{__version__}'})
         with urllib.request.urlopen(req, timeout=_DL_TIMEOUT) as resp, \
                 open(tmp, 'wb') as out:
             while chunk := resp.read(_DL_CHUNK):

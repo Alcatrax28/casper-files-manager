@@ -1,17 +1,19 @@
-# Casper Pictures Saver
+# Casper - Files Manager
+
+*Anciennement Casper Pictures Saver (jusqu'à la v2.6.1) : au premier lancement de la v2.7.0, préférences, base des visages et cache passent automatiquement au nouveau nom.*
 
 Application de bureau (Qt / PySide6) pour sauvegarder, trier et gérer ses photos et vidéos sous Linux.
 
 ## Fonctionnalités
 
-Chaque module est une page de la fenêtre, accessible à la souris ou par sa touche. L'historique des versions est dans le menu **Aide → Changelog**. **Préférences → Emplacements par défaut…** : dossier de travail (toutes les fenêtres Parcourir… s'y ouvrent), destination du téléchargement (F1), des sauvegardes triées (F5) et dossier d'envoi sur le téléphone (F8, `DCIM` par défaut) (réglages gardés dans `~/.config/casper-pictures-saver/settings.ini`).
+Chaque module est une page de la fenêtre, accessible à la souris ou par sa touche. L'historique des versions est dans le menu **Aide → Changelog**. **Préférences → Emplacements par défaut…** : dossier de travail (toutes les fenêtres Parcourir… s'y ouvrent), destination du téléchargement (F1), des sauvegardes triées (F5) et dossier d'envoi sur le téléphone (F8, `DCIM` par défaut) (réglages gardés dans `~/.config/casper-files-manager/settings.ini`).
 
 | Touche | Module | Description |
 |--------|--------|-------------|
 | F1 | Télécharger | Transfert sans fil depuis un téléphone Android via KDE Connect |
 | F2 | Doublons | Doublons exacts et images similaires (pHash), revue avant suppression |
 | F3 | Convertir | Images (JPG/PNG/WebP) et vidéos (MP4/WebM), métadonnées conservées |
-| F4 | Renommer | 9 modes, aperçu en direct, annulation |
+| F4 | Renommer | Chaîne d'étapes ordonnée, aperçu en direct, filtres, favoris, annulation |
 | F5 | Trier | Classement des photos/vidéos par année, destinations séparées |
 | F6 | Visages et animaux | Reconnaissance des visages, chats et chiens, 100 % locale : regroupement, noms, images de référence |
 | F7 | Albums | Copie ou déplacement des photos où figurent les personnes, animaux ou espèces choisis, visages floutés en option |
@@ -19,7 +21,7 @@ Chaque module est une page de la fenêtre, accessible à la souris ou par sa tou
 
 Partout : choix des dossiers par les fenêtres natives du bureau (en français), listes à cases à cocher, opérations longues en tâche de fond avec barre de progression (calculée sur les octets traités : une vidéo de 2 Go pèse son poids), chat animé et bouton **Annuler** (le fichier en cours est abandonné proprement, rien de partiel n'est laissé).
 
-**Mise à jour** : au lancement, la dernière [release GitHub](https://github.com/Alcatrax28/casper-pictures-saver/releases) est vérifiée en tâche de fond (résultat mis en cache 24 h, silencieux hors ligne). Si une version plus récente existe, une fenêtre présente ses nouveautés (celles de toutes les versions manquées) : **Installer maintenant** télécharge le binaire et vérifie son empreinte SHA-256 et sa **signature**, ou, si le programme tourne depuis les sources, avance jusqu'au tag de la release après avoir vérifié sa signature (`git verify-tag`), puis redémarre ; **Plus tard** laisse une bannière (**Installer**, ou **F9**, à tout moment). **Aide → Vérifier les mises à jour** relance la vérification sans redémarrer le programme. En cas d'échec, la version en place reste intacte.
+**Mise à jour** : au lancement, la dernière [release GitHub](https://github.com/Alcatrax28/casper-files-manager/releases) est vérifiée en tâche de fond (résultat mis en cache 24 h, silencieux hors ligne). Si une version plus récente existe, une fenêtre présente ses nouveautés (celles de toutes les versions manquées) : **Installer maintenant** télécharge le binaire et vérifie son empreinte SHA-256 et sa **signature**, ou, si le programme tourne depuis les sources, avance jusqu'au tag de la release après avoir vérifié sa signature (`git verify-tag`), puis redémarre ; **Plus tard** laisse une bannière (**Installer**, ou **F9**, à tout moment). **Aide → Vérifier les mises à jour** relance la vérification sans redémarrer le programme. En cas d'échec, la version en place reste intacte.
 
 **Signature des releases** : la SHA-256 vient du même GitHub que le binaire et ne prouve que l'intégrité. Chaque release est en plus signée avec une clé SSH ed25519 qui ne quitte pas le PC du mainteneur ; sa clé publique est intégrée au programme (`updater.PUBLIC_KEY`). Un compte GitHub volé ne suffit donc pas à pousser une mise à jour piégée : sans signature valide, rien n'est installé. La vérification utilise `ssh-keygen` (OpenSSH).
 
@@ -52,12 +54,17 @@ Partout : choix des dossiers par les fenêtres natives du bureau (en français),
 
 ### F4 — Renommage en lot
 
-9 modes : dates prédéfinies IMG/VID, préfixe/suffixe, rechercher/remplacer (regex), casse, numérotation, extension, suppression de caractères, insertion, EXIF DateTimeOriginal.
+Tout se fait dans la page : arborescence des dossiers à gauche, fichiers et **nouveaux noms en direct** à droite (tri par colonne : nom, taille, date, dossier ; l'ordre affiché est celui de la numérotation).
 
-- Aperçu Avant / Après recalculé pendant la saisie, conflits de noms signalés
-- Option sous-dossiers, cases pour exclure des fichiers
-- Jamais d'écrasement ; noms invalides refusés
-- Journal d'annulation par dossier (« Annuler le dernier renommage »)
+**Chaîne d'étapes** : on ajoute autant d'étapes que voulu (même plusieurs du même type), on les active / désactive et on les **réordonne** (↑ ↓ ou glisser). Elles s'appliquent de haut en bas, chacune sur le résultat de la précédente : « Préfixe IMG_ » puis « Numérotation au début » donne `001_IMG_nom`, l'ordre inverse `IMG_001_nom`.
+
+Étapes : nouveau nom, préfixe, suffixe, insertion, remplacer (texte ou regex, casse au choix), supprimer (caractères, positions, motif, chiffres, symboles, espaces), casse, numérotation (début, pas, chiffres, par dossier), date de prise de vue ou du fichier (format `AAAA-MM-JJ_hh-mm-ss` libre), dossier parent, propriété du fichier (dimensions, appareil, ISO, focale, durée vidéo, taille), liste collée du presse-papiers (une ligne par fichier), extension, prédéfini IMG/VID.
+
+- **Favoris** : chaînes d'étapes enregistrées (dans les préférences) et rechargées en un clic
+- **Filtres** : fichiers et/ou dossiers, sous-dossiers, masque `*.jpg; *.heic`, regex, longueur du nom et du chemin
+- **Date de prise de vue…** : décaler (appareil mal réglé, fuseau horaire) ou fixer la date EXIF / vidéo des fichiers cochés, sans réencoder (nécessite `exiftool`)
+- Jamais d'écrasement, conflits signalés et suffixés, noms invalides refusés
+- Journal d'annulation par dossier (« Annuler le dernier renommage »), dossiers renommés compris
 
 ### F5 — Tri par date
 
@@ -80,7 +87,7 @@ Tout se passe sur votre ordinateur : aucune photo ni aucun visage n'est envoyé 
 - Une photo renommée (F4) ou déplacée (F5) garde ses noms
 - **Personnes / Animaux** : les chats et les chiens (YOLOX) sont regroupés par individu (DINOv2) ; nommez-les (« Echo ») comme une personne, avec les mêmes boutons. Un nom désigne soit une personne, soit un animal
 - Les photos analysées avant l'arrivée des animaux sont relues une seule fois pour eux, sans toucher aux visages déjà nommés
-- Données dans `~/.local/share/casper-pictures-saver/faces.db` ; **Effacer toutes les données…** les supprime
+- Données dans `~/.local/share/casper-files-manager/faces.db` ; **Effacer toutes les données…** les supprime
 
 ### F7 — Albums
 
@@ -99,18 +106,18 @@ Tout se passe sur votre ordinateur : aucune photo ni aucun visage n'est envoyé 
 
 ### Binaire précompilé (recommandé)
 
-Télécharger le binaire depuis les [releases](https://github.com/Alcatrax28/casper-pictures-saver/releases) :
+Télécharger le binaire depuis les [releases](https://github.com/Alcatrax28/casper-files-manager/releases) :
 
 ```bash
-chmod +x casper-pictures-saver
-./casper-pictures-saver
+chmod +x casper-files-manager
+./casper-files-manager
 ```
 
 ### Depuis les sources
 
 ```bash
-git clone https://github.com/Alcatrax28/casper-pictures-saver.git
-cd casper-pictures-saver
+git clone https://github.com/Alcatrax28/casper-files-manager.git
+cd casper-files-manager
 python3 -m venv venv
 venv/bin/pip install -r requirements.txt
 ./run.sh
@@ -122,8 +129,8 @@ Si une mise à jour apporte une nouvelle dépendance (c'est le cas de PySide6 en
 
 ```bash
 venv/bin/pip install pyinstaller
-venv/bin/pyinstaller casper-pictures-saver.spec --clean
-./dist/casper-pictures-saver
+venv/bin/pyinstaller casper-files-manager.spec --clean
+./dist/casper-files-manager
 ```
 
 ### Publier une release signée (mainteneur)
@@ -131,11 +138,16 @@ venv/bin/pyinstaller casper-pictures-saver.spec --clean
 La clé privée `~/.ssh/casper-release` (protégée par une phrase de passe) ne quitte jamais le PC ; sa clé publique est `updater.PUBLIC_KEY`. Le binaire et le tag doivent être signés, sinon les versions installées refusent la mise à jour :
 
 ```bash
-ssh-keygen -Y sign -f ~/.ssh/casper-release -n casper-pictures-saver dist/casper-pictures-saver
+ssh-keygen -Y sign -f ~/.ssh/casper-release -n casper-pictures-saver dist/casper-files-manager
 git -c gpg.format=ssh -c user.signingkey=~/.ssh/casper-release tag -s vX.Y.Z -m "vX.Y.Z"
 git push origin vX.Y.Z
-gh release create vX.Y.Z dist/casper-pictures-saver dist/casper-pictures-saver.sig --notes-file notes.md --latest
+cp dist/casper-files-manager dist/casper-pictures-saver
+cp dist/casper-files-manager.sig dist/casper-pictures-saver.sig
+gh release create vX.Y.Z dist/casper-files-manager dist/casper-files-manager.sig \
+    dist/casper-pictures-saver dist/casper-pictures-saver.sig --notes-file notes.md --latest
 ```
+
+L'identifiant de signature reste `casper-pictures-saver` (ancien nom du programme, jusqu'à la v2.6.1) : les versions installées le vérifient. Pour la même raison, le binaire est aussi joint sous son ancien nom : une version antérieure à la v2.7.0 ne cherche que celui-là.
 
 ### Tests
 
@@ -158,18 +170,18 @@ Pour ajouter l'application au lanceur :
 
 ```bash
 # Copier l'icône
-cp icon.png ~/.local/share/icons/hicolor/256x256/apps/casper-pictures-saver.png
+cp icon.png ~/.local/share/icons/hicolor/256x256/apps/casper-files-manager.png
 
 # Créer le .desktop
-cat > ~/.local/share/applications/casper-pictures-saver.desktop << EOF
+cat > ~/.local/share/applications/casper-files-manager.desktop << EOF
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=Casper Pictures Saver
+Name=Casper - Files Manager
 GenericName=Gestionnaire de photos
 Comment=Sauvegarde, tri et gestion de photos via Android/KDE Connect
-Exec=/chemin/vers/dist/casper-pictures-saver
-Icon=casper-pictures-saver
+Exec=/chemin/vers/dist/casper-files-manager
+Icon=casper-files-manager
 Terminal=false
 Categories=Utility;Graphics;
 EOF

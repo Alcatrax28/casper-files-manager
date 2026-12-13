@@ -10,8 +10,10 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QMessageBox, QP
                                QPushButton, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
+from version import APP_ID
+
 CONFIG_FILE = (Path(os.environ.get('XDG_CONFIG_HOME', Path.home() / '.config'))
-               / 'casper-pictures-saver' / 'settings.ini')
+               / APP_ID / 'settings.ini')
 
 
 def settings():

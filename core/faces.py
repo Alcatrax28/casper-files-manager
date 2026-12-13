@@ -42,13 +42,15 @@ from pathlib import Path
 
 import numpy as np
 
+from version import APP_ID
+
 os.environ.setdefault('OPENCV_LOG_LEVEL', 'ERROR')   # avertissements internes sans intérêt
 # Importé dès le chargement, pas à la première analyse : s'il manque (mise à jour
 # depuis les sources), main.py le voit au démarrage et installe requirements.txt.
 import cv2  # noqa: E402
 
 DB_PATH = (Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local' / 'share'))
-           / 'casper-pictures-saver' / 'faces.db')
+           / APP_ID / 'faces.db')
 MODELS = Path(__file__).resolve().parent.parent / 'models'
 DETECTOR = MODELS / 'face_detection_yunet_2026may.onnx'
 RECOGNIZER = MODELS / 'face_recognition_sface_2021dec_int8.onnx'

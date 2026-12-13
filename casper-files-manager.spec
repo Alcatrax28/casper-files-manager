@@ -59,7 +59,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='casper-pictures-saver',
+    name='casper-files-manager',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

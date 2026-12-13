@@ -26,7 +26,7 @@ class CloseTest(unittest.TestCase):
             d = Path(tmp)
             for i in range(500):
                 (d / f"f{i:03d}.jpg").write_text("x")
-            plan = rn.plan(rn.list_files(d, False), rn.make_transform(1, prefix="P_"))
+            plan = rn.plan(rn.list_entries(d), rn.pipeline([{**rn.new_step("prefix"), "text": "P_"}], []))
 
             win = MainWindow()
             page = win.stack.widget(3)

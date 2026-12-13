@@ -1,6 +1,22 @@
 """Historique des versions : (version, "date  —  titre", lignes)."""
 
 ENTRIES = [
+    ("v2.7.0", "2026-12-13  —  Casper - Files Manager, renommage refait", [
+        "[Programme]  Nouveau nom : Casper - Files Manager",
+        "      (anciennement Casper Pictures Saver). Préférences, base des",
+        "      visages et cache suivent automatiquement au premier lancement.",
+        "[F4]  Renommer",
+        "      Dossiers et fichiers dans la page (plus de fenêtre à part),",
+        "      tableau triable, nouveaux noms en direct.",
+        "      Chaîne d'étapes : autant qu'on veut, activables, dans l'ordre",
+        "      choisi (↑ ↓ ou glisser) ; chacune part du résultat de la",
+        "      précédente.",
+        "      Nouvelles étapes : nouveau nom, date (format libre), dossier",
+        "      parent, propriétés (dimensions, appareil, ISO, durée…),",
+        "      liste du presse-papiers, suppression chiffres/symboles/espaces.",
+        "      Favoris, filtres (masque, regex, longueurs), dossiers renommables.",
+        "      Date de prise de vue : décaler ou fixer (exiftool).",
+    ]),
     ("v2.6.1", "2026-12-12  —  emplacements par défaut", [
         "[F8]  Envoyer au téléphone",
         "      Dossier d'arrivée par défaut : DCIM (lu par la galerie).",

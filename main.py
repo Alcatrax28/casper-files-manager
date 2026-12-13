@@ -1,4 +1,4 @@
-"""Casper Pictures Saver — point d'entrée (interface graphique PySide6)."""
+"""Casper - Files Manager — point d'entrée (interface graphique PySide6)."""
 
 import importlib
 import subprocess

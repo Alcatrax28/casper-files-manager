@@ -1,126 +1,341 @@
 """
 Logique de renommage en lot, sans interface.
 
-  make_transform(mode, **params) → fn(path, idx) → nouveau nom ou None
-  plan(files, transform)         → [(path, nouveau nom | None, conflit résolu ?)]
-  apply(folder, plan)            → renomme + journal d'annulation (chaîné)
-  undo(folder)                   → restaure les noms d'origine
+  list_entries(folder, …)    → fichiers et/ou dossiers retenus par les filtres
+  pipeline(steps, entries)   → fn(path, idx) → nouveau nom ou None
+  plan(entries, transform)   → [(path, nouveau nom | None, conflit résolu ?)]
+  apply(folder, plan)        → renomme + journal d'annulation (chaîné)
+  undo(folder)               → restaure les noms d'origine
+
+Une étape = dict {'type': clé de STEPS, 'on': bool, paramètres…}. Les étapes
+s'appliquent dans l'ordre de la liste, chacune sur le résultat de la précédente :
+« Préfixe IMG_ » puis « Numérotation au début » donne 001_IMG_nom.
 """
 
+import fnmatch
 import json
+import os
 import re
+import subprocess
+from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
-from .metadata import exif_datetime
+from .metadata import exif_datetime, video_datetime
 
 UNDO_FILE = ".f4_undo.json"
 VIDEO_EXT = {'.mp4', '.mov', '.avi', '.mkv', '.3gp', '.m4v', '.wmv', '.webm', '.flv'}
 
-MODES = [
-    ("Prédéfini IMG/VID dates", "IMG/VIDAAAAmmJJHHMMSS (séparateurs optionnels) → IMG_AAAAmmJJ_HHMMSS (VID_ pour les vidéos)"),
-    ("Préfixe / Suffixe",       "Ajouter du texte avant / après le nom"),
-    ("Rechercher / Remplacer",  "Texte simple ou expression régulière"),
-    ("Casse",                   "MAJUSCULES, minuscules, Titre, Phrase"),
-    ("Numérotation",            "Ajouter un numéro séquentiel"),
-    ("Extension",               "Changer ou supprimer l'extension"),
-    ("Supprimer caractères",    "Début, fin, position ou motif"),
-    ("Insérer texte",           "Insérer une chaîne à une position donnée"),
-    ("EXIF DateTimeOriginal",   "Renommer d'après la date de prise de vue"),
-]
 CASES = [("MAJUSCULES", str.upper), ("minuscules", str.lower),
          ("Titre", str.title), ("Phrase", str.capitalize)]
+POSITIONS = ["Au début", "À la fin", "Remplace le nom"]
+REMOVE_MODES = ["N premiers caractères", "N derniers caractères", "De la position X à Y",
+                "Un motif", "Les chiffres", "Les symboles", "Les espaces"]
+DATE_SOURCES = ["Prise de vue (sinon : non renommé)", "Prise de vue, sinon date du fichier",
+                "Date de modification du fichier"]
+PROPS = ["Largeur", "Hauteur", "Dimensions (LxH)", "Marque de l'appareil",
+         "Modèle de l'appareil", "ISO", "Focale (mm)", "Durée de la vidéo (s)", "Taille (Ko)"]
+EXT_MODES = ["Changer", "Supprimer", "minuscules", "MAJUSCULES"]
+
+
+def _f(key, label, kind, default, extra=None, when=None):
+    """Champ d'une étape. kind : text, lines, int (extra = bornes), choice (extra = libellés), bool.
+    when = (clé, valeurs) : champ utile seulement si params[clé] est dans valeurs."""
+    return {'key': key, 'label': label, 'kind': kind, 'default': default,
+            'extra': extra, 'when': when}
+
+
+_POS = lambda d=0: _f('pos', "Position", 'choice', d, POSITIONS)
+_SEP = _f('sep', "Séparateur", 'text', '_')
+
+STEPS = {
+    'name': ("Nouveau nom", "Remplace le nom par un texte fixe (à compléter par une numérotation)",
+             [_f('text', "Texte", 'text', '')]),
+    'prefix': ("Préfixe", "Texte ajouté au début du nom", [_f('text', "Texte", 'text', '')]),
+    'suffix': ("Suffixe", "Texte ajouté à la fin du nom (avant l'extension)",
+               [_f('text', "Texte", 'text', '')]),
+    'insert': ("Insérer", "Texte inséré à une position",
+               [_f('text', "Texte", 'text', ''),
+                _f('at', "Position (0 = début, -1 = fin)", 'int', 0, (-999, 999))]),
+    'replace': ("Remplacer", "Texte simple ou expression régulière",
+                [_f('find', "Rechercher", 'text', ''), _f('repl', "Remplacer par", 'text', ''),
+                 _f('regex', "Expression régulière", 'bool', False),
+                 _f('match_case', "Respecter la casse", 'bool', True)]),
+    'remove': ("Supprimer", "Caractères, motif, chiffres, symboles ou espaces",
+               [_f('mode', "Supprimer", 'choice', 0, REMOVE_MODES),
+                _f('n', "N", 'int', 1, (0, 999), ('mode', (0, 1))),
+                _f('x', "X (0 = premier caractère)", 'int', 0, (0, 999), ('mode', (2,))),
+                _f('y', "Y (exclu)", 'int', 1, (0, 999), ('mode', (2,))),
+                _f('motif', "Motif", 'text', '', None, ('mode', (3,))),
+                _f('regex', "Expression régulière", 'bool', False, None, ('mode', (3,)))]),
+    'case': ("Casse", "MAJUSCULES, minuscules, Titre, Phrase",
+             [_f('case', "Casse", 'choice', 0, [c[0] for c in CASES])]),
+    'number': ("Numérotation", "Numéro séquentiel, dans l'ordre du tableau",
+               [_POS(), _SEP, _f('start', "Commencer à", 'int', 1, (0, 999999)),
+                _f('step', "Pas", 'int', 1, (1, 1000)),
+                _f('width', "Chiffres (0 = auto)", 'int', 0, (0, 12)),
+                _f('per_folder', "Recommencer dans chaque dossier", 'bool', False)]),
+    'date': ("Date", "Date de prise de vue (EXIF, vidéos) ou du fichier",
+             [_f('source', "Source", 'choice', 0, DATE_SOURCES),
+              _f('fmt', "Format (AAAA MM JJ hh mm ss)", 'text', 'AAAA-MM-JJ_hh-mm-ss'), _POS(), _SEP]),
+    'parent': ("Dossier parent", "Nom du dossier qui contient le fichier", [_POS(), _SEP]),
+    'prop': ("Propriété", "Dimensions, appareil, ISO, durée… lues dans le fichier",
+             [_f('prop', "Propriété", 'choice', 0, PROPS), _POS(1), _SEP]),
+    'list': ("Liste (presse-papiers)", "Une ligne par fichier, dans l'ordre du tableau",
+             [_f('lines', "Lignes", 'lines', ''), _POS(2), _SEP]),
+    'ext': ("Extension", "Changer, supprimer ou changer la casse de l'extension",
+            [_f('mode', "Extension", 'choice', 0, EXT_MODES),
+             _f('new', "Nouvelle extension", 'text', '.jpg', None, ('mode', (0,)))]),
+    'imgvid': ("Prédéfini IMG/VID dates",
+               "IMG/VIDAAAAmmJJHHMMSS (séparateurs optionnels) → IMG_AAAAmmJJ_HHMMSS (VID_ pour les vidéos)",
+               []),
+}
 
 _DATE_RE = re.compile(
     r'^(?:IMG|VID)[_-]?(\d{4})[_-]?(\d{2})[_-]?(\d{2})[_-]?(\d{2})[_-]?(\d{2})[_-]?(\d{2})(.*?)$',
     re.IGNORECASE,
 )
+_TOKENS = {'AAAA': '%Y', 'MM': '%m', 'JJ': '%d', 'hh': '%H', 'mm': '%M', 'ss': '%S'}
 
 
 def _noop(*_):
     return False
 
 
-def list_files(folder, recursive):
-    it = Path(folder).rglob('*') if recursive else Path(folder).iterdir()
-    return sorted(p for p in it
-                  if p.is_file() and not p.name.startswith('.') and p.name != UNDO_FILE)
+def new_step(kind):
+    """Étape de type kind avec ses valeurs par défaut."""
+    return {'type': kind, 'on': True, **{f['key']: f['default'] for f in STEPS[kind][2]}}
 
 
-# ─── Transformations ─────────────────────────────────────────────────────────
-
-def _stem_fn(fn):
-    """Adapte fn(stem) → stem en transform(path, idx) → nom."""
-    return lambda path, idx: fn(path.stem) + path.suffix
+def needs_metadata(steps):
+    """Vrai si l'aperçu doit lire les fichiers (long : à faire en arrière-plan)."""
+    return any(s.get('on', True) and s['type'] in ('date', 'prop') for s in steps)
 
 
-def make_transform(mode, *, prefix='', suffix='', find='', replace='', regex=False,
-                   case=0, num_pos=0, sep='_', start=1, width=0, count=0,
-                   ext_mode=0, new_ext='', rm_mode=0, n=0, x=0, y=0, motif='',
-                   text='', pos=0):
-    """Lève re.error si l'expression régulière est invalide."""
-    if mode == 0:
-        return _predefined
-    if mode == 1:
-        return _stem_fn(lambda s: prefix + s + suffix)
-    if mode == 2:
-        if not find:
-            return _stem_fn(lambda s: s)
-        if regex:
-            pat = re.compile(find)
-            return _stem_fn(lambda s: pat.sub(replace, s))
-        return _stem_fn(lambda s: s.replace(find, replace))
-    if mode == 3:
-        return _stem_fn(CASES[case][1])
-    if mode == 4:
-        w = width or len(str(start + max(count, 1) - 1))
-        def numbering(path, idx):
-            num = str(start + idx).zfill(w)
-            stem = num + sep + path.stem if num_pos == 0 else path.stem + sep + num
-            return stem + path.suffix
-        return numbering
-    if mode == 5:
-        if ext_mode == 1:
-            return lambda path, idx: path.stem
-        e = new_ext if not new_ext or new_ext.startswith('.') else '.' + new_ext
-        return lambda path, idx: path.stem + e
-    if mode == 6:
-        if rm_mode == 0:
-            return _stem_fn(lambda s: s[n:])
-        if rm_mode == 1:
-            return _stem_fn(lambda s: s[:-n] if n > 0 else s)
-        if rm_mode == 2:
-            return _stem_fn(lambda s: s[:x] + s[y:])
-        if not motif:
-            return _stem_fn(lambda s: s)
-        if regex:
-            pat = re.compile(motif)
-            return _stem_fn(lambda s: pat.sub('', s))
-        return _stem_fn(lambda s: s.replace(motif, ''))
-    if mode == 7:
-        def insert(s):
-            if pos == -1 or pos >= len(s):
-                return s + text
-            if pos <= -len(s):
-                return text + s
-            return s[:pos] + text + s[pos:]
-        return _stem_fn(insert)
-    if mode == 8:
-        return _exif
-    raise ValueError(mode)
+# ─── Liste et filtres ────────────────────────────────────────────────────────
+
+def list_entries(folder, recursive=False, files=True, dirs=False, mask='', regex='',
+                 name_len=(0, 0), path_len=(0, 0)):
+    """
+    Entrées de folder retenues par les filtres, triées. mask : « *.jpg;*.heic » (casse
+    ignorée), regex : cherchée dans le nom, *_len : (min, max), 0 = pas de limite.
+    Éléments cachés (et contenu des dossiers cachés) exclus. Lève re.error.
+    """
+    folder = Path(folder)
+    masks = [m.strip().lower() for m in re.split(r'[;,]', mask) if m.strip()]
+    pat = re.compile(regex) if regex else None
+    out = []
+    for p in (folder.rglob('*') if recursive else folder.iterdir()):
+        rel = p.relative_to(folder)
+        if any(part.startswith('.') for part in rel.parts) or p.name == UNDO_FILE:
+            continue
+        is_dir = p.is_dir()
+        if not (dirs if is_dir else files and p.is_file()):
+            continue
+        if masks and not is_dir and not any(fnmatch.fnmatchcase(p.name.lower(), m) for m in masks):
+            continue
+        if pat and not pat.search(p.name):
+            continue
+        if not all(lo <= n and (not hi or n <= hi)
+                   for n, (lo, hi) in ((len(p.name), name_len), (len(str(p)), path_len))):
+            continue
+        out.append(p)
+    return sorted(out)
 
 
-def _predefined(path, idx):
-    m = _DATE_RE.match(path.stem)
-    if not m:
-        return None
-    Y, mo, D, H, Mi, S, rest = m.groups()
-    prefix = "VID" if path.suffix.lower() in VIDEO_EXT else "IMG"
-    return f"{prefix}_{Y}{mo}{D}_{H}{Mi}{S}{rest}{path.suffix}"
+# ─── Métadonnées (en cache : l'aperçu est recalculé à chaque frappe) ─────────
+
+def _clean(value):
+    """Une valeur lue dans un fichier ne doit pas créer de sous-dossier dans le nom."""
+    return re.sub(r'[/\x00]+', '-', str(value)).strip()
 
 
-def _exif(path, idx):
-    dt = exif_datetime(path)
-    return dt.strftime("IMG_%Y-%m-%d_%H-%M-%S") + path.suffix if dt else None
+@lru_cache(maxsize=8192)
+def _shot_date(path, _mtime):
+    return video_datetime(path) if path.suffix.lower() in VIDEO_EXT else exif_datetime(path)
+
+
+@lru_cache(maxsize=8192)
+def _props(path, _mtime):
+    out = {}
+    try:
+        out["Taille (Ko)"] = round(path.stat().st_size / 1024)
+    except OSError:
+        pass
+    if path.suffix.lower() in VIDEO_EXT:
+        try:
+            r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                                '-show_entries', 'stream=width,height:format=duration',
+                                '-of', 'json', str(path)], capture_output=True, text=True, timeout=30)
+            info = json.loads(r.stdout or '{}')
+            s = (info.get('streams') or [{}])[0]
+            w, h = s.get('width'), s.get('height')
+            dur = info.get('format', {}).get('duration')
+            if dur:
+                out["Durée de la vidéo (s)"] = round(float(dur))
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return out
+    else:
+        try:
+            from PIL import Image
+            try:
+                from pillow_heif import register_heif_opener
+                register_heif_opener()
+            except ImportError:
+                pass
+            with Image.open(path) as img:
+                w, h = img.size
+                exif = img.getexif()
+            if exif.get(274) in (5, 6, 7, 8):      # photo prise de côté : affichée tournée
+                w, h = h, w
+            sub = exif.get_ifd(0x8769)
+            for key, val in (("Marque de l'appareil", exif.get(271)),
+                             ("Modèle de l'appareil", exif.get(272)),
+                             ("ISO", sub.get(34855)), ("Focale (mm)", sub.get(37386))):
+                if isinstance(val, tuple):
+                    val = val[0]
+                if val not in (None, ''):
+                    out[key] = round(float(val)) if key == "Focale (mm)" else val
+        except Exception:
+            return out
+    if w and h:
+        out.update({"Largeur": w, "Hauteur": h, "Dimensions (LxH)": f"{w}x{h}"})
+    return out
+
+
+def _mtime(path):
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return 0
+
+
+# ─── Étapes ──────────────────────────────────────────────────────────────────
+
+def _place(stem, value, pos, sep):
+    value = _clean(value)
+    if not value:
+        return stem
+    if pos == 2 or not stem:
+        return value
+    return value + sep + stem if pos == 0 else stem + sep + value
+
+
+def _build(s, entries):
+    """fn(stem, ext, path, idx) → (stem, ext), ou None : l'entrée ne sera pas renommée."""
+    t = s['type']
+    if t == 'name':
+        return lambda st, ext, p, i: (s['text'], ext)
+    if t == 'prefix':
+        return lambda st, ext, p, i: (s['text'] + st, ext)
+    if t == 'suffix':
+        return lambda st, ext, p, i: (st + s['text'], ext)
+    if t == 'insert':
+        def insert(st, ext, p, i):
+            at, text = s['at'], s['text']
+            if at == -1 or at >= len(st):
+                return st + text, ext
+            if at <= -len(st):
+                return text + st, ext
+            return st[:at] + text + st[at:], ext
+        return insert
+    if t == 'replace':
+        if not s['find']:
+            return lambda st, ext, p, i: (st, ext)
+        flags = 0 if s['match_case'] else re.IGNORECASE
+        pat = re.compile(s['find'] if s['regex'] else re.escape(s['find']), flags)
+        repl = s['repl'] if s['regex'] else s['repl'].replace('\\', '\\\\')
+        return lambda st, ext, p, i: (pat.sub(repl, st), ext)
+    if t == 'remove':
+        m = s['mode']
+        if m == 3:
+            if not s['motif']:
+                return lambda st, ext, p, i: (st, ext)
+            pat = re.compile(s['motif'] if s['regex'] else re.escape(s['motif']))
+        else:
+            pat = {4: re.compile(r'\d'), 5: re.compile(r'[^\w\s-]'), 6: re.compile(r'\s')}.get(m)
+        cut = {0: lambda st: st[s['n']:],
+               1: lambda st: st[:-s['n']] if s['n'] > 0 else st,
+               2: lambda st: st[:s['x']] + st[s['y']:]}.get(m, lambda st: pat.sub('', st))
+        return lambda st, ext, p, i: (cut(st), ext)
+    if t == 'case':
+        fn = CASES[s['case']][1]
+        return lambda st, ext, p, i: (fn(st), ext)
+    if t == 'number':
+        in_folder, seen = {}, {}
+        for p in entries:
+            in_folder[p] = seen[p.parent] = seen.get(p.parent, -1) + 1
+        last = s['start'] + s['step'] * max(len(entries) - 1, 0)
+        width = s['width'] or len(str(last))
+
+        def number(st, ext, p, i):
+            k = in_folder.get(p, i) if s['per_folder'] else i
+            return _place(st, str(s['start'] + s['step'] * k).zfill(width), s['pos'], s['sep']), ext
+        return number
+    if t == 'date':
+        fmt = re.sub('|'.join(_TOKENS), lambda m: _TOKENS[m.group()], s['fmt'].replace('%', '%%'))
+
+        def date(st, ext, p, i):
+            dt = None if s['source'] == 2 or p.is_dir() else _shot_date(p, _mtime(p))
+            if dt is None and s['source'] in (1, 2):
+                dt = datetime.fromtimestamp(_mtime(p))
+            return None if dt is None else (_place(st, dt.strftime(fmt), s['pos'], s['sep']), ext)
+        return date
+    if t == 'parent':
+        return lambda st, ext, p, i: (_place(st, p.parent.name, s['pos'], s['sep']), ext)
+    if t == 'prop':
+        key = PROPS[s['prop']]
+
+        def prop(st, ext, p, i):
+            val = None if p.is_dir() else _props(p, _mtime(p)).get(key)
+            return (st, ext) if val is None else (_place(st, val, s['pos'], s['sep']), ext)
+        return prop
+    if t == 'list':
+        lines = [ln.strip() for ln in s['lines'].splitlines()]
+
+        def from_list(st, ext, p, i):
+            val = lines[i] if i < len(lines) else ''
+            return (_place(st, val, s['pos'], s['sep']), ext) if val else (st, ext)
+        return from_list
+    if t == 'ext':
+        m, new = s['mode'], s['new']
+        if m == 0:
+            new = new if not new or new.startswith('.') else '.' + new
+            return lambda st, ext, p, i: (st, new if ext or not p.is_dir() else ext)
+        fn = {1: lambda e: '', 2: str.lower, 3: str.upper}[m]
+        return lambda st, ext, p, i: (st, fn(ext))
+    if t == 'imgvid':
+        def imgvid(st, ext, p, i):
+            mt = _DATE_RE.match(st)
+            if not mt:
+                return st, ext
+            Y, mo, D, H, Mi, S, rest = mt.groups()
+            prefix = "VID" if ext.lower() in VIDEO_EXT else "IMG"
+            return f"{prefix}_{Y}{mo}{D}_{H}{Mi}{S}{rest}", ext
+        return imgvid
+    raise ValueError(t)
+
+
+def pipeline(steps, entries):
+    """
+    Enchaîne les étapes actives dans l'ordre. Lève re.error si une expression
+    régulière est invalide. entries : la liste (dans l'ordre du tableau) qui sera
+    passée à plan(), pour la numérotation et la liste.
+    """
+    fns = [_build(s, entries) for s in steps if s.get('on', True)]
+
+    def transform(path, idx):
+        if path.is_dir():
+            stem, ext = path.name, ''
+        else:
+            stem, ext = path.stem, path.suffix
+        for fn in fns:
+            r = fn(stem, ext, path, idx)
+            if r is None:
+                return None
+            stem, ext = r
+        return stem + ext
+    return transform
 
 
 # ─── Plan (aperçu exact de ce qui sera appliqué) ─────────────────────────────
@@ -152,7 +367,8 @@ def plan(files, transform, progress=_noop, cancelled=_noop):
             out.append((path, None, False))
             continue
         taken = claimed.setdefault(path.parent, set())
-        stem, ext, final, k = Path(new).stem, Path(new).suffix, new, 1
+        stem, ext = (new, '') if path.is_dir() else (Path(new).stem, Path(new).suffix)
+        final, k = new, 1
         while _taken(path, final, taken):
             final = f"{stem}_{k:02d}{ext}"
             k += 1
@@ -182,7 +398,8 @@ def apply(folder, plan_, progress=_noop, cancelled=_noop):
     """Retourne (renommés, erreurs, annulé)."""
     folder = Path(folder)
     log = _load_log(folder)
-    todo = [(p, n) for p, n, _ in plan_ if n]
+    # Les plus profonds d'abord : renommer un dossier avant son contenu casserait les chemins
+    todo = sorted(((p, n) for p, n, _ in plan_ if n), key=lambda t: -len(t[0].parts))
     ok = errors = 0
     was_cancelled = False
     for i, (path, new_name) in enumerate(todo):
@@ -219,7 +436,9 @@ def undo(folder, progress=_noop, cancelled=_noop):
     folder = Path(folder)
     log = _load_log(folder)
     ok = errors = 0
-    for i, (rel_new, old_name) in enumerate(list(log.items())):
+    # Du plus récent au plus ancien : un dossier renommé après son contenu est restauré
+    # d'abord, et les chemins notés pour son contenu redeviennent valides.
+    for i, (rel_new, old_name) in enumerate(reversed(list(log.items()))):
         if cancelled():
             break
         progress("Restauration des noms…", i, len(log), rel_new)
@@ -250,3 +469,49 @@ def undo(folder, progress=_noop, cancelled=_noop):
     except OSError:
         pass
     return ok, errors, bool(log) and cancelled()
+
+
+# ─── Date de prise de vue (exiftool) ─────────────────────────────────────────
+
+def has_exiftool():
+    from shutil import which
+    return which('exiftool') is not None
+
+
+def set_shot_date(paths, shift=None, value=None, progress=_noop, cancelled=_noop):
+    """
+    Décale (shift = secondes, +/-) ou fixe (value = datetime) la date de prise de vue
+    (toutes les dates EXIF / QuickTime) avec exiftool, sans réencoder les fichiers.
+    Retourne (modifiés, erreurs, annulé).
+    """
+    if value is not None:
+        arg = [f"-AllDates={value:%Y:%m:%d %H:%M:%S}"]
+    else:
+        s = abs(int(shift))
+        arg = [f"-AllDates{'+' if shift >= 0 else '-'}=0:0:{s // 86400} "
+               f"{s % 86400 // 3600}:{s % 3600 // 60}:{s % 60}"]
+    env = dict(os.environ)    # binaire figé : perl ne doit pas charger nos bibliothèques
+    if 'LD_LIBRARY_PATH_ORIG' in env:
+        env['LD_LIBRARY_PATH'] = env['LD_LIBRARY_PATH_ORIG']
+    else:
+        env.pop('LD_LIBRARY_PATH', None)
+    ok = errors = 0
+    batch = 20      # un lancement de perl par lot : progression visible, pas d'attente par fichier
+    for i in range(0, len(paths), batch):
+        if cancelled():
+            return ok, errors, True
+        chunk = paths[i:i + batch]
+        progress("Modification de la date de prise de vue…", i, len(paths), chunk[0].name)
+        try:
+            # chemins absolus : un nom commençant par « - » n'est jamais pris pour une option
+            r = subprocess.run(['exiftool', '-overwrite_original', '-P', *arg,
+                                *(str(c.resolve()) for c in chunk)],
+                               capture_output=True, text=True, timeout=600, env=env)
+            done = re.search(r'(\d+) image files? updated', r.stdout)
+            n = int(done.group(1)) if done else 0
+        except (OSError, subprocess.TimeoutExpired):
+            n = 0
+        ok += n
+        errors += len(chunk) - n
+        _shot_date.cache_clear()
+    return ok, errors, False

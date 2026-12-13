@@ -66,5 +66,24 @@ class WorkDirTest(unittest.TestCase):
                          (str(self.root / "tel"), str(self.root / "tri"), "DCIM/Casper"))
 
 
+class MigrateTest(unittest.TestCase):
+    def test_data_follows_new_name_without_overwriting(self):
+        from gui import app
+        from version import APP_ID, OLD_ID
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {v: str(root / v) for v in ('XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME')}
+            (root / 'XDG_DATA_HOME' / OLD_ID).mkdir(parents=True)
+            (root / 'XDG_DATA_HOME' / OLD_ID / 'faces.db').write_text("noms")
+            (root / 'XDG_CONFIG_HOME' / OLD_ID).mkdir(parents=True)
+            (root / 'XDG_CONFIG_HOME' / APP_ID).mkdir(parents=True)          # déjà là : intact
+            with mock.patch.dict(os.environ, env):
+                app.migrate_data()
+                app.migrate_data()                                           # 2e lancement : rien
+            self.assertEqual((root / 'XDG_DATA_HOME' / APP_ID / 'faces.db').read_text(), "noms")
+            self.assertFalse((root / 'XDG_DATA_HOME' / OLD_ID).exists())
+            self.assertTrue((root / 'XDG_CONFIG_HOME' / OLD_ID).exists())
+
+
 if __name__ == '__main__':
     unittest.main()

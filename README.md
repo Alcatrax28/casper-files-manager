@@ -66,6 +66,10 @@ Tout se fait dans la page : arborescence des dossiers à gauche, fichiers et **n
 - Jamais d'écrasement, conflits signalés et suffixés, noms invalides refusés
 - Journal d'annulation par dossier (« Annuler le dernier renommage »), dossiers renommés compris
 
+### Echo - renaming utility
+
+F4 existe aussi en programme à part, **Echo - renaming utility** (binaire `echo-renaming-utility`, ~85 Mo au lieu de ~240 : sans la reconnaissance des visages). Même code que F4 — une correction profite aux deux — avec ses propres préférences (`~/.config/echo-renaming-utility/`). Depuis les sources : `venv/bin/python echo.py` ; compilation : `venv/bin/pyinstaller echo-renaming-utility.spec --clean`. Pas de mise à jour automatique.
+
 ### F5 — Tri par date
 
 - Date lue dans l'EXIF, le nom du fichier (`IMG_`, `VID_`, `PXL_`, `Screenshot_`, `AAAAMMJJ`…), les métadonnées vidéo, sinon la date de modification (signalée en orange)
